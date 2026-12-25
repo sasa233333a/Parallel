@@ -1,0 +1,12 @@
+services:
+  parallel:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8127:8127"
+    environment:
+      PARALLEL_REGISTRATION: ${PARALLEL_REGISTRATION:-open}
+    volumes:
+      - calendar:/data
+volumes:
+  calendar:

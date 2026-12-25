@@ -1,0 +1,209 @@
+[data-cat] {
+  --label-weight: var(--light-weight);
+}
+:root[data-theme='dark'] [data-cat] {
+  --label-weight: var(--dark-weight);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) [data-cat] {
+    --label-weight: var(--dark-weight);
+  }
+}
+.tag-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cat);
+}
+.line.label-link,
+.line.label-row,
+.line.tag-action,
+.line.custom-color {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 46px;
+}
+.line.label-link svg:last-child,
+.line.tag-action.manage svg:last-child,
+.line.label-row svg:last-child,
+.line.custom-color span {
+  margin-left: auto;
+}
+.line.label-link svg:first-child,
+.line.tag-action,
+.line.tag-action svg:first-child,
+.line.label-row[aria-pressed='true'] svg {
+  color: var(--blue);
+}
+.line.choose-tag {
+  border-radius: var(--rad);
+  background: var(--touch);
+  padding-inline: 12px;
+}
+.line.choose-tag span {
+  margin-right: auto;
+  flex-shrink: 0;
+}
+.line.choose-tag svg:last-child {
+  margin-left: 0;
+}
+.line.label-link b,
+.line.label-row b {
+  font-weight: 450;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.line.choose-tag b {
+  max-width: 70%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line.custom-color input[type='color'] {
+  padding: 0;
+  border: none;
+  background: none;
+  flex: none;
+}
+.line.custom-color span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 2px 0;
+  row-gap: 3px;
+}
+.swatches button {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  color: white;
+}
+.swatches i {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.swatches button[aria-pressed='true'] i {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.tag-archive {
+  align-items: center;
+}
+.tag-archive button {
+  color: var(--blue);
+}
+.label-form .failure {
+  color: var(--danger);
+}
+
+.cat-row > span:first-child {
+  min-width: 0;
+  max-width: 100%;
+}
+.cat-row b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: inherit;
+}
+.line.custom-color input[type='color'] {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  margin-inline: 5px;
+  overflow: hidden;
+  appearance: none;
+}
+.line.custom-color input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.line.custom-color input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--soft);
+  border-radius: 50%;
+}
+.label-sidebar {
+  padding: 4px 0 16px;
+}
+.label-sidebar .panel-title {
+  margin: 0;
+  padding: 0 5px;
+}
+.label-list {
+  overflow-y: auto;
+  max-height: clamp(148px, 39dvh, 382px);
+  scrollbar-width: thin;
+}
+.sidebar-tag {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 450;
+  height: 36px;
+  padding: 0 9px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.sidebar-tag span,
+.sidebar-tag small,
+.active-filter b {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sidebar-tag small {
+  margin-left: auto;
+  max-width: 36%;
+}
+.sidebar-tag svg {
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+}
+.sidebar-tag[aria-pressed='true'] {
+  background: var(--touch);
+  color: var(--blue);
+  font-weight: 600;
+}
+.active-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--soft);
+  gap: 8px;
+}
+.active-filter button {
+  background: var(--group);
+  border-radius: var(--rad);
+  min-height: 31px;
+  padding: 4px 10px;
+  max-width: 62%;
+  font-size: 13px;
+}
+.active-filter b {
+  font-weight: 500;
+}
+.active-filter svg {
+  width: 15px;
+  height: 15px;
+  color: var(--secondary);
+}
+.active-filter small {
+  font-size: 12px;
+}
+@media (hover: hover) {
+  .sidebar-tag:hover {
+    background: var(--fill);
+  }
+}

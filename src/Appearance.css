@@ -1,0 +1,100 @@
+.use-position.line > svg:first-child {
+  color: var(--blue);
+  width: 18px;
+  height: 18px;
+}
+.use-position.line > svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.sun-help,
+.geo-credit,
+.place-missing {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--secondary);
+}
+.place-search {
+  position: sticky;
+  top: -2px;
+  padding: 2px 0 10px;
+  background: var(--page);
+  z-index: 1;
+}
+.place-search input[type='search'] {
+  width: 100%;
+  padding-left: 34px;
+  background: var(--group);
+  border-color: transparent;
+  height: 38px;
+  border-radius: var(--rad);
+}
+.place-search svg {
+  position: absolute;
+  top: 12px;
+  left: 11px;
+  color: var(--secondary);
+  pointer-events: none;
+  width: 17px;
+  height: 17px;
+}
+.line.use-position {
+  justify-content: flex-start;
+  color: var(--blue);
+}
+.city-list .line[aria-pressed='true'] {
+  color: var(--blue);
+}
+.city-list .line[aria-pressed='true'] svg {
+  color: inherit;
+  height: 17px;
+  width: 17px;
+}
+.sun-help,
+.geo-credit {
+  display: block;
+  padding: 0 2px 13px;
+}
+.sun-help + .city-list {
+  border-top: 1px solid var(--soft);
+}
+.city-list button {
+  scroll-margin-top: 50px;
+}
+.place-missing {
+  padding: 20px 0;
+  text-align: center;
+}
+.geo-credit {
+  font-size: 12px;
+  margin-top: 13px;
+}
+.geo-credit a {
+  color: inherit;
+}
+/* Keep the search field in place when only one result remains. The sheet's
+   normal max-height still tracks the keyboard and the top safe area. */
+.sheet:has(.sun-places) {
+  height: 596px;
+}
+.sheet:has(.sun-places) .sheet-wrap {
+  height: 100%;
+}
+.sheet:has(.sun-places) .sheet-body {
+  flex: 1;
+}
+.sheet-body:has(.sun-places) {
+  scrollbar-gutter: stable both-edges;
+}
+.sun-places {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.sun-places > * {
+  flex-shrink: 0;
+}
+.sun-places .geo-credit {
+  margin-top: auto;
+  padding-top: 12px;
+  padding-bottom: 0;
+}

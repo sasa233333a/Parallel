@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128">
+  <title>Parallel</title>
+  <defs>
+    <path id="column" d="M22 76V50Q22 40 32 35L58 22V58ZM22 106V86L58 68V78Q58 88 48 93Z"/>
+    <path id="pixel" d="M24 72V48Q24 40 32 36L56 24V56ZM24 104V88L56 72V80Q56 88 48 92Z"/>
+  </defs>
+  <style>
+    @media (max-width: 23px) {
+      #standard { display: none }
+      #compact { display: inline }
+    }
+  </style>
+  <path fill="#10141C" d="M64 0C91 0 105 0 116.5 11.5S128 37 128 64 128 105 116.5 116.5 91 128 64 128 23 128 11.5 116.5 0 91 0 64 0 23 11.5 11.5 37 0 64 0Z"/>
+  <g id="standard">
+    <use xlink:href="#column" fill="#F5F8FF"/>
+    <use xlink:href="#column" fill="#719DFF" transform="rotate(180 64 64)"/>
+  </g>
+  <g id="compact" display="none">
+    <use xlink:href="#pixel" fill="#F5F8FF"/>
+    <use xlink:href="#pixel" fill="#719DFF" transform="rotate(180 64 64)"/>
+  </g>
+</svg>

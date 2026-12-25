@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+# The web manifest and favicon are shipped verbatim, including in the offline cache digest.
+public/app.webmanifest -text whitespace=cr-at-eol
+public/favicon.svg -text whitespace=cr-at-eol

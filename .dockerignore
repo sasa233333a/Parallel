@@ -1,0 +1,16 @@
+**
+!package*.json
+!tsconfig*.json
+!index.html
+!vite.config.ts
+!release-notes.json
+!public/
+!public/**
+!src/
+!src/**
+!requirements.txt
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!server/
+!server/calendar_store.py
+!server/duallog_sync_server.py
