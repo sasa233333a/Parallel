@@ -99,7 +99,7 @@ function Modal({ panel }: { panel: Panel }) {
     case 'editor':
       return <Editor panel={panel} />
     case 'account':
-      return <Account incoming={panel.code} />
+      return <Account incoming={panel.code} connect={panel.connect} />
     case 'labels':
       return <LabelSheet close={close} />
     case 'settings':

@@ -8,6 +8,8 @@ import {
   Copy,
   Mail,
   RefreshCw,
+  Server,
+  UsersRound,
   Share,
   UserRoundPlus,
 } from 'lucide-react'
@@ -27,16 +29,21 @@ import {
   readBackup,
 } from './legacy.ts'
 import type { Pick } from './legacy.ts'
-import { spanText, extractCode } from './model.ts'
+import { spanText } from './model.ts'
+import { invitationCode } from './serverLink.ts'
+import { ServerSettings } from './ServerSettings.tsx'
 import { UpdateRow } from './UpdateRow.tsx'
 import { desktop } from './desktop.ts'
 
-export function Account({ incoming = '' }: { incoming?: string }) {
+export function Account({ incoming = '', connect = false }: { incoming?: string; connect?: boolean }) {
   const { view, close, planner, entries, me, open, notify, now } = useDesk()
   const { session, status, data } = view
   const presence = partnerPresence(view, now)
   const invite = view.invite && view.invite.expiresAt > now ? view.invite : null
-  const localOnly = desktop().info?.localOnly
+  const { info, host } = desktop()
+  const localOnly = info?.localOnly
+  const canConnect = host && info?.serverSettings
+  const [settings, setSettings] = useState(connect)
   const login = !session || status === 'expired'
   const [mode, selectMode] = useState('login')
   const [email, setEmail] = useState(session?.account.email || '')
@@ -100,8 +107,7 @@ export function Account({ incoming = '' }: { incoming?: string }) {
       await planner.sync()
       if (!incoming && !localCount && planner.view.session?.partner) close()
     } else if (tab === 'join') {
-      const cleaned = extractCode(code)
-      if (!cleaned) throw Error('expired')
+      const cleaned = invitationCode(code, location.origin)
       if (!preview) {
         const p = await planner.api<{ inviter: string }>('invites/preview', { code: cleaned })
         setPreview(p.inviter)
@@ -130,6 +136,20 @@ export function Account({ incoming = '' }: { incoming?: string }) {
       setError('请长按下方邀请链接复制')
     }
   }
+  if (settings && canConnect)
+    return <ServerSettings back={() => setSettings(false)} />
+  const serverRow = canConnect && (
+    <button type="button" className="line connection-row" disabled={busy} onClick={() => setSettings(true)}>
+      {localOnly ? <UsersRound /> : <Server />}
+      <span>
+        {localOnly ? '双人同步' : '同步服务器'}
+        <small dir={localOnly ? undefined : 'ltr'}>
+          {localOnly ? '连接自建服务器或粘贴邀请链接' : location.origin}
+        </small>
+      </span>
+      <ChevronRight />
+    </button>
+  )
   return (
     <Sheet title={localOnly ? '本机日历' : login ? '账户与同步' : session.partner ? '我的账户' : '邀请搭档'} close={close}>
       <div className="form-stack" data-account-editing={
@@ -144,10 +164,8 @@ export function Account({ incoming = '' }: { incoming?: string }) {
             <p>加入后双方互看日程，共同管理全部标签。待办、复盘和个人备注仅自己可见。</p>
           </div>
         )}
-        {localOnly ? (
-          <p className="muted">
-            日程仅保存在此电脑。要跨设备同步，请连接自己部署的 Parallel 站点。
-          </p>
+        {localOnly ? serverRow || (
+          <p className="muted">日程仅保存在此电脑。</p>
         ) : login ? (
           <form
             className="form-stack"
@@ -156,6 +174,7 @@ export function Account({ incoming = '' }: { incoming?: string }) {
               void run(submit)
             }}
           >
+            {serverRow}
             {status === 'expired' ? (
               <p className="muted">登录已过期。本机的待同步内容会保留。</p>
             ) : (
@@ -409,6 +428,7 @@ export function Account({ incoming = '' }: { incoming?: string }) {
               </>
             )}
             <div className="group">
+              {serverRow}
               <button className="line" disabled={busy} onClick={() => void run(() => planner.sync())}>
                 <span>
                   <RefreshCw />

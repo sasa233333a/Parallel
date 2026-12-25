@@ -27,6 +27,7 @@ import {
   suggestedPlans,
   holes,
 } from '../src/model.ts'
+import { serverTarget, invitationCode } from '../src/serverLink.ts'
 import { Planner, partnerPresence, viewRows } from '../src/sync.ts'
 const day = '2026-12-23',
   user = 'me',
@@ -1187,4 +1188,31 @@ test('live clock follows the server, wakes another device and never sends durati
   assert.equal(get(phone, remote.id).value.since, null)
   assert.deepEqual(get(phone, remote.id).value, get(pc, remote.id).value)
   assert.deepEqual(pc.view.data.conflicts, {})
+})
+
+test('desktop settings separate the trusted origin from the private invitation', () => {
+  const code = 'A0_a-0123456789abcdefg'
+  const origin = 'https://calendar.example.org'
+  const link = origin + '/#invite=' + code
+  assert.deepEqual(serverTarget(' Calendar.EXAMPLE.org:443/ '), { origin, code: '' })
+  assert.deepEqual(serverTarget(link), { origin, code })
+  for (const local of ['127.0.0.1', 'localhost', '[::1]']) {
+    const url = 'http://' + local + ':8127'
+    assert.deepEqual(serverTarget(url + '/'), { origin: url, code: '' })
+  }
+  assert.equal(invitationCode(link, origin), code)
+  assert.equal(invitationCode(code, origin), code)
+  assert.throws(() => invitationCode(link, 'https://other.example.org'), /wrongServer/)
+  assert.throws(() => invitationCode(link, origin + ':8443'), /wrongServer/)
+  assert.throws(() => invitationCode(origin, origin), /expired/)
+})
+
+test('reject unsafe origins and malformed invitations before a connection', () => {
+  for (const url of [
+    'http://calendar.example.org', 'file:///tmp', 'https://name:password@example.org/',
+    'https://calendar.example.org/../', 'https://example.org?invite=hi', 'https://parallel.invalid',
+    'https://example.org/#invite=hi', 'https://example.org:0', 'https://example.org:65536',
+    'https://example.org/#invite=0123456789012345678901&next=x', 'https://example.org\\@other.org',
+    'https://example.org/%23invite', 'https://example.org/#new', '', 'javascript:alert(1)',
+  ]) assert.throws(() => serverTarget(url), undefined, url)
 })

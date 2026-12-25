@@ -18,7 +18,8 @@ def main():
     output.parent.mkdir(exist_ok=True)
     files = [
         "start.py", "requirements.txt", "LICENSE", "THIRD_PARTY_NOTICES.md",
-        "docs/hosting.md", "windows/README.md", "server/calendar_store.py",
+        "docs/hosting.md", "docs/server-address.png", "docs/server-confirm.png",
+        "windows/README.md", "server/calendar_store.py",
         "server/duallog_sync_server.py", "server/verify_bundle.py",
         "dist/index.html", "dist/sw.js", "dist/icon-512.png", "dist/apple-touch-icon.png",
         "dist/app.webmanifest", "dist/favicon.svg",

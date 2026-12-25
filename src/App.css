@@ -2077,3 +2077,46 @@
     font-size: 10px;
   }
 }
+
+.connection-row,
+.server-origin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.connection-row > svg:first-child,
+.server-origin > svg {
+  color: var(--blue);
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.connection-row > span,
+.server-origin > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.server-origin {
+  padding: 12px 14px;
+  border-radius: var(--rad);
+  background: var(--group);
+}
+.server-origin strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  unicode-bidi: isolate;
+}
+.server-settings .field {
+  min-width: 0;
+}
+.server-settings input {
+  direction: ltr;
+}
+.server-settings .form-actions button {
+  padding-inline: 8px;
+}

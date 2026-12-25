@@ -1,5 +1,5 @@
 #Requires -Version 7.4
-param([switch]$Preview)
+param([switch]$Preview, [switch]$ConnectionTest)
 # Build a windowed x64 binary with the Microsoft .NET Framework compiler.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -64,11 +64,12 @@ $files += @(Get-ChildItem -LiteralPath "$root/dist/assets" -File | ForEach-Objec
 foreach ($file in $files) {
     $options += "/resource:$root/dist/$file,web/$file"
 }
-$options += @("$PSScriptRoot\EmbeddedSite.cs", "/resource:$root\LICENSE,LICENSE", "/resource:$root\THIRD_PARTY_NOTICES.md,THIRD_PARTY_NOTICES.md")
+$options += @("$PSScriptRoot\ServerConnection.cs", "$PSScriptRoot\EmbeddedSite.cs", "/resource:$root\LICENSE,LICENSE", "/resource:$root\THIRD_PARTY_NOTICES.md,THIRD_PARTY_NOTICES.md")
+$diagnostics = if ($ConnectionTest) { "$PSScriptRoot\tests\ConnectionTest.cs" } else { "$PSScriptRoot\Diagnostics.cs" }
 if ($Preview) { $options += @('/define:FRAME_PREVIEW', "$PSScriptRoot\tests\Preview.cs") }
 $options += @("$PSScriptRoot\UpdateStore.cs", "$PSScriptRoot\DesktopUpdates.cs", "$PSScriptRoot\Tray.cs", "$PSScriptRoot\TimerDrawer.cs")
-& $compiler @options "$PSScriptRoot\Program.cs" "$PSScriptRoot\CalendarWindow.cs" "$PSScriptRoot\Frame.cs" "$PSScriptRoot\Diagnostics.cs"
+& $compiler @options "$PSScriptRoot\Program.cs" "$PSScriptRoot\CalendarWindow.cs" "$PSScriptRoot\Frame.cs" $diagnostics
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
-$target = if ($Preview) { Join-Path $work 'Parallel-preview.exe' } else { Join-Path $work "Parallel-$release-windows-x64.exe" }
+$target = if ($ConnectionTest) { Join-Path $work 'Parallel-connection-test.exe' } elseif ($Preview) { Join-Path $work 'Parallel-preview.exe' } else { Join-Path $work "Parallel-$release-windows-x64.exe" }
 Copy-Item -LiteralPath $exe -Destination $target -Force
 Get-FileHash -LiteralPath $target | Format-List Path,Hash

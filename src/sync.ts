@@ -371,6 +371,7 @@ export const messages: Record<string, string> = {
   paired: '请先解除当前配对',
   full: '对方已经配对',
   self: '不能邀请自己',
+  wrongServer: '邀请来自另一台服务器，请先打开邀请中的站点再加入。',
   expired: '邀请已失效，请对方重新生成',
   recipient: '这份邀请发给了另一个邮箱',
   unpaired: '请先邀请对方加入',

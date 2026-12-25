@@ -42,6 +42,8 @@ namespace DualLog
                 catch (UnauthorizedAccessException) { }
             };
             menu.Items.Add(stay);
+            localMenu = menu.Items.Add("切回本机日历…", null, delegate { ReturnFromTray(); });
+            localMenu.Visible = !Program.LocalOnly;
             if (updates != null)
                 menu.Items.Add("检查更新…", null, delegate { UpdateCommand(CheckId); });
             menu.Items.Add(new ToolStripSeparator());

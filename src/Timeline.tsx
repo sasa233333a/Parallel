@@ -1,3 +1,4 @@
+import { desktop } from './desktop.ts'
 import { dragSpan, retime } from './calendar.ts'
 import { laneStyle, plannedTime } from './CalendarActions.tsx'
 import { PlanTail, ResizeHandles } from './BlockEdges.tsx'
@@ -60,6 +61,7 @@ type Gesture = BlockDrag & {
 
 function TrackHeader({ partner = false }: { partner?: boolean }) {
   const { view, planner, open, notify, entries, me, other, now, day, today, prefs } = useDesk()
+  const setup = desktop().info?.localOnly && desktop().info?.serverSettings
   const profile = partner ? view.session?.partner : view.session?.account
   const name = profile?.displayName || '我'
   const focus = ofKind(entries, 'timer').find((e) => e.owner === (partner ? other : me))
@@ -143,9 +145,9 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
         )}
       </div>
       {!partner && !other && (
-        <button className="text-button invite" onClick={() => open({ type: 'account' })}>
+        <button className="text-button invite" onClick={() => open({ type: 'account', connect: setup })}>
           <UserRoundPlus />
-          邀请搭档
+          {setup ? '双人同步' : '邀请搭档'}
         </button>
       )}
       {!partner && other && prefs.single && (

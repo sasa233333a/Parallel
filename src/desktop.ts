@@ -10,7 +10,7 @@ export type WebView = {
 export function desktop() {
   const w = window as Window & {
     chrome?: { webview?: WebView }
-    parallelDesktop?: { version: string; installed: boolean; localOnly?: boolean; restartUpdate?: boolean }
+    parallelDesktop?: { version: string; installed: boolean; localOnly?: boolean; serverSettings?: boolean; serverEnv?: boolean; restartUpdate?: boolean }
   }
   return { host: w.chrome?.webview, info: w.parallelDesktop }
 }

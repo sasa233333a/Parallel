@@ -12,7 +12,7 @@ export type Panel =
   | { type: 'finish'; timer: Entry<Timer> }
   | { type: 'timerLink'; timerId?: string }
   | { type: 'overlap'; ids: string[]; who: string }
-  | { type: 'account'; code?: string }
+  | { type: 'account'; code?: string; connect?: boolean }
   | {
       type:
         | 'labels'

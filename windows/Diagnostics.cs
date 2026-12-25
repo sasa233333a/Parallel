@@ -13,6 +13,7 @@ namespace DualLog
     {
         internal int CheckResult { get; private set; }
         private bool offlinePass;
+        private bool SimulateOffline { get { return offlinePass || Program.LocalOnly; } }
 
         internal void CheckWithoutShowing()
         {

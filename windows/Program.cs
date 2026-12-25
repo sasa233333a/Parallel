@@ -10,9 +10,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Parallel")]
 [assembly: AssemblyDescription("Parallel")]
 [assembly: AssemblyProduct("Parallel")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyInformationalVersion("1.1.0")]
 
 namespace DualLog
 {
@@ -20,6 +20,11 @@ namespace DualLog
     {
         internal const string BuiltIn = "https://parallel.invalid/";
         internal static string Home { get; private set; }
+        internal static bool ServerEnv
+        {
+            get { return !String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PARALLEL_SERVER_URL")); }
+        }
+        internal static void SetHome(string value) { Home = value == BuiltIn ? BuiltIn : Server(value); }
         internal static bool LocalOnly { get { return Home == BuiltIn; } }
 
         // The network origin is an explicit local choice. Calendar data and
@@ -97,6 +102,7 @@ namespace DualLog
                     finally { RemoveCheckFolder(root); }
                 }
                 root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ParallelOpen");
+                Home = CalendarSite.Read(root);
                 SetCurrentProcessExplicitAppUserModelID("ParallelOpen.Calendar.Desktop");
                 bool first;
                 using (var activate = new EventWaitHandle(false, EventResetMode.AutoReset,

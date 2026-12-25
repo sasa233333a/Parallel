@@ -27,7 +27,7 @@ namespace DualLog
         private const string ThemeScript = @"(() => {
           if (window !== top || location.origin !== /*ORIGIN*/) return;
           Object.defineProperty(window, 'parallelDesktop', { value: Object.freeze({
-            version: '/*VERSION*/', localOnly: /*LOCAL*/, installed: /*INSTALLED*/, restartUpdate: /*INSTALLED*/
+            version: '/*VERSION*/', localOnly: /*LOCAL*/, serverSettings: true, serverEnv: /*ENV*/, installed: /*INSTALLED*/, restartUpdate: /*INSTALLED*/
           }) });
           const apply = () => chrome.webview.postMessage(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
           const setup = () => {
@@ -63,12 +63,16 @@ namespace DualLog
             Controls.Add(cover);
             cover.Controls.Add(message);
             cover.Controls.Add(action);
+            cover.Controls.Add(localAction);
+            localAction.FlatAppearance.BorderSize = 0;
+            localAction.Click += delegate { SwitchHome(Program.BuiltIn, "", null); };
             cover.Layout += delegate
             {
                 int w = cover.Width, h = cover.Height;
                 int line = Math.Max(20, Font.Height);
                 message.SetBounds(10, h / 2 - 3 * line, Math.Max(1, w - 20), 3 * line);
                 action.SetBounds(w / 2 - 4 * line, h / 2 + line / 2, 8 * line, 2 * line);
+                localAction.SetBounds(w / 2 - 4 * line, h / 2 + 3 * line, 8 * line, 2 * line);
             };
             action.FlatAppearance.BorderSize = 0;
             action.BackColor = Color.FromArgb(0, 105, 222);
@@ -179,6 +183,7 @@ namespace DualLog
             dark = night;
             if (drawer != null) drawer.SetTheme(night);
             BackColor = cover.BackColor = night ? Color.FromArgb(24, 25, 28) : Color.White;
+            localAction.ForeColor = night ? Color.FromArgb(104, 176, 255) : Color.FromArgb(6, 103, 213);
             message.ForeColor = night ? Color.WhiteSmoke : Color.FromArgb(35, 35, 38);
             PositionCaption();
             if (!IsHandleCreated) return;
@@ -189,6 +194,7 @@ namespace DualLog
         {
             message.Text = text;
             action.Visible = retry;
+            localAction.Visible = retry && !Program.LocalOnly && !runtimeMissing;
             action.Text = runtimeMissing ? "获取 WebView2" : "重新连接";
             calendarReady = false;
             cover.Visible = true;
@@ -230,7 +236,7 @@ namespace DualLog
             if (done) return;
             try
             {
-                revision++;
+                int launch = ++revision;
                 Status("正在加载日历…", false);
                 if (browser != null)
                 {
@@ -244,10 +250,11 @@ namespace DualLog
                 // Embedded checks are disconnected from first launch. Hosted checks disconnect on restart.
                 if (checking) options.AdditionalBrowserArguments =
                     "--disable-renderer-backgrounding --disable-background-timer-throttling" +
-                    (offlinePass || Program.LocalOnly
+                    (SimulateOffline
                         ? " --proxy-server=http://127.0.0.1:1 --proxy-bypass-list=<-loopback>" : "");
-                engine = await CoreWebView2Environment.CreateAsync(null, Path.Combine(root, "Profile"), options);
-                if (done) return;
+                var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(root, "Profile"), options);
+                if (done || launch != revision) return;
+                engine = environment;
                 browser = new WebView2 {
                     Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor, AllowExternalDrop = false };
                 Controls.Add(browser);
@@ -255,7 +262,7 @@ namespace DualLog
                 PositionCaption();
                 var handle = browser.Handle;
                 await browser.EnsureCoreWebView2Async(engine);
-                if (done) return;
+                if (done || launch != revision) return;
                 var core = browser.CoreWebView2;
                 if (Program.LocalOnly) EmbeddedSite.Attach(core, engine);
                 var settings = core.Settings;
@@ -312,6 +319,8 @@ namespace DualLog
                         string expected = e.TryGetWebMessageAsString().Substring("updates:restart:".Length);
                         BeginInvoke(new Action(delegate { RestartForUpdate(core, page, expected); }));
                     }
+                    else if (e.WebMessageAsJson.StartsWith("\"server:", StringComparison.Ordinal))
+                        ServerCommand(core, e.TryGetWebMessageAsString());
                     else if (e.WebMessageAsJson.StartsWith("\"timer", StringComparison.Ordinal))
                         TimerMessage(e.TryGetWebMessageAsString());
                 };
@@ -319,6 +328,7 @@ namespace DualLog
                 core.NavigationCompleted += Loaded;
                 core.ProcessFailed += (s, e) =>
                 {
+                    if (browser == null || browser.CoreWebView2 != core) return;
                     if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
                         e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
                         Fail("日历已停止响应，请重新连接。", "process");
@@ -327,11 +337,13 @@ namespace DualLog
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(ThemeScript
                     .Replace("/*ORIGIN*/", new System.Web.Script.Serialization.JavaScriptSerializer()
                         .Serialize(Program.Home.TrimEnd('/')))
+                    .Replace("/*ENV*/", Program.ServerEnv ? "true" : "false")
                     .Replace("/*LOCAL*/", Program.LocalOnly ? "true" : "false")
                     .Replace("/*VERSION*/", DesktopUpdates.Current.ToString())
                     .Replace("/*INSTALLED*/", updates == null ? "false" : "true")
                     .Replace("/*FRAME*/", style));
-                if (!done) core.Navigate(Program.Home);
+                if (!done && launch == revision)
+                    core.Navigate(Program.Home + (String.IsNullOrEmpty(pendingCode) ? "" : "#invite=" + pendingCode));
             }
             catch (WebView2RuntimeNotFoundException)
             {
@@ -455,6 +467,14 @@ namespace DualLog
                     {
                         cover.Visible = false;
                         calendarReady = true;
+                        pendingCode = null;
+                        if (showAccount)
+                        {
+                            // Also works against a 1.0.0 self-hosted page.
+                            showAccount = false;
+                            await core.ExecuteScriptAsync("if(!document.querySelector('dialog[open]')) document.querySelector('.account-link,button[aria-label=\"账户与配对\"]')?.click()");
+                            if (!SamePage(core, page)) return;
+                        }
                         PositionCaption();
                         if (checking) await CheckPage(core);
                         else if (Form.ActiveForm == this) browser.Focus();
