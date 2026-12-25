@@ -953,7 +953,7 @@ test('direct drop uses own track, keeps the estimate past midnight and cancels w
   assert.equal(all('.task-slot,.task-preview').length, 0)
 })
 
-test('new calendar event uses the original task id and keeps notes, tag and estimate', async () => {
+test('new future calendar event uses the original task id and keeps notes, tag and estimate', async () => {
   const task = {
     id: 'task1',
     owner: 'me',
@@ -962,7 +962,7 @@ test('new calendar event uses the original task id and keeps notes, tag and esti
   }
   const seen = await mount('day', {
     entries: [task],
-    editor: { type: 'editor', draft: { ...appointment.value, title: '' } },
+    editor: { type: 'editor', draft: slotDraft(offset(day, 1), 540, now) },
   })
   await click(find('.task-choices button'))
   assert.equal(find('.title-input').value, '读论文')
@@ -989,7 +989,7 @@ test('a dragged range has priority over the task estimate', async () => {
   }
   await mount('day', {
     entries: [task],
-    editor: { type: 'editor', fixedSpan: true, draft: { ...appointment.value, title: '' } },
+    editor: { type: 'editor', fixedSpan: true, draft: slotDraft(offset(day, 1), 540, now) },
   })
   await click(find('.task-choices button'))
   assert.equal(find('[aria-label="结束时间"]').value, '10:00')
@@ -1143,6 +1143,166 @@ test('a completed hand-drawn slot is a log, even at the current minute, and neve
   assert.equal(slotDraft(offset(day, -1), 1410, now, 30).kind, 'log')
   assert.equal(slotDraft(offset(day, 1), 20, now).kind, 'plan')
   assert.equal(daily([appointment], 'me', day, now).actual, 0)
+})
+for (const period of ['day', 'week']) {
+  test(period + ' uses the synced clock at mouse release and double-click even if the UI tick is late', async () => {
+    const seen = await mount(period, { phone: false, entries: [], extra: { now: now - 60000 } })
+    const week = period === 'week'
+    if (week) weekGrid()
+    const lane = week ? find('.week-col.selected .own-lane') : dayGrid()
+    const x = week ? 320 : 105
+    const y = week ? 220 : 350
+    const mouse = { button: 0, isPrimary: true, pointerType: 'mouse' }
+    await act(async () => {
+      dispatch(lane, 'dblclick', { ...mouse, ...point(x, y) })
+      dispatch(lane, 'pointerdown', { ...mouse, ...point(x, y + 60) })
+      dispatch(window, 'pointermove', { ...mouse, ...point(x, y) })
+      dispatch(window, 'pointerup', { ...mouse, ...point(x, y) })
+    })
+    assert.equal(seen.panels.length, 2)
+    for (const { draft } of seen.panels) {
+      assert.equal(draft.kind, 'log')
+      assert.deepEqual(draft.ranges, [[timeAt(day, 600), now]])
+    }
+  })
+}
+
+const editTime = (label, value) => act(async () => {
+  const el = find('[aria-label="' + label + '"]')
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(el, value)
+  dispatch(el, 'input')
+})
+const spanning = { ...slotDraft(day, 630, now), title: '健身', cat: 'health', note: '室内' }
+const shortTask = {
+  id: 'short-task', owner: 'me', rev: 5,
+  value: { kind: 'task', title: '健身', duration: 30, cat: 'health', note: '室内' },
+}
+for (const start of [570, 630]) {
+  test('task selection keeps a manually edited end for a slot starting at ' + start, async () => {
+    const draft = slotDraft(day, start, now)
+    const seen = await mount('day', {
+      entries: [shortTask], editor: { type: 'editor', draft },
+    })
+    const end = start === 570 ? '11:30' : '11:45'
+    await editTime('结束时间', end)
+    await click(find('.task-choices button'))
+    assert.equal(find('[aria-label="结束时间"]').value, end)
+    await act(async () => dispatch(find('form'), 'submit'))
+    const [id, value, base] = seen.commits[0]
+    assert.equal(id, shortTask.id)
+    assert.deepEqual(base, shortTask)
+    assert.equal(value.kind, 'plan')
+    assert.equal(value.start, timeAt(day, start))
+    assert.equal(value.end, timeAt(day, end))
+  })
+}
+for (const fromList of [true, false]) {
+  test((fromList ? 'list' : 'editor') + ' schedules tasks from the current synced minute', async () => {
+    const seen = await mount('day', {
+      entries: [shortTask], tasks: fromList,
+      editor: fromList ? undefined : { type: 'editor', entry: shortTask },
+      extra: { now: timeAt(day, 600), planner: { now: () => now } },
+    })
+    await click(find(fromList ? '.task-row [title="安排时间"]' : '.form-actions .secondary'))
+    const { entry, assign, draft } = seen.panels[0]
+    assert.equal(assign, true)
+    assert.deepEqual(entry, shortTask)
+    assert.deepEqual(draft, { ...spanning, start: now })
+  })
+}
+test('clock rollback restores an automatic log to a plan when submitting a task', async () => {
+  let clock = now
+  const draft = slotDraft(day, 630, now, 30, shortTask.value)
+  const seen = await mount('day', {
+    editor: { type: 'editor', entry: shortTask, assign: true, draft },
+    extra: { planner: { now: () => clock } },
+  })
+  assert.equal(find('.sheet-head h2').textContent, '补记时间')
+  clock -= 3000
+  await act(async () => dispatch(find('form'), 'submit'))
+  assert.equal(seen.commits.length, 1)
+  const [id, value, base] = seen.commits[0]
+  assert.equal(id, shortTask.id)
+  assert.deepEqual(base, shortTask)
+  assert.deepEqual(value, { ...spanning, end: now })
+})
+test('clock rollback updates an automatic log in the open editor and preserves the interval', async () => {
+  const draft = slotDraft(day, 630, now, 30, shortTask.value)
+  await mount('day', {
+    editor: { type: 'editor', draft },
+    extra: { now: now - 3000, planner: { now: () => now - 3000 } },
+  })
+  assert.equal(find('.segments [aria-pressed=true]').textContent, '计划')
+  assert.equal(find('[aria-label="结束时间"]').value, '11:00')
+})
+for (const linked of [false, true]) {
+  test('clock rollback preserves ' + (linked ? 'linked' : 'explicit') + ' actual records', async () => {
+    let clock = now
+    const draft = slotDraft(day, 630, now, 30, shortTask.value)
+    if (linked) draft.planId = appointment.id
+    const seen = await mount('day', {
+      editor: { type: 'editor', draft }, extra: { planner: { now: () => clock } },
+    })
+    if (!linked) await click(find('.segments button:last-child'))
+    clock -= 3000
+    await act(async () => dispatch(find('form'), 'submit'))
+    assert.equal(seen.commits.length, 0)
+    assert.equal(find('.problem').textContent, '实际记录不能晚于现在')
+    clock = now
+    await act(async () => dispatch(find('form'), 'submit'))
+    assert.deepEqual(seen.commits[0][1], draft)
+  })
+}
+test('a shared invitation remains a plan even after its end', async () => {
+  const draft = { ...appointment.value, guest: 'partner', answer: 'pending' }
+  const seen = await mount('day', { editor: { type: 'editor', draft } })
+  await act(async () => dispatch(find('form'), 'submit'))
+  assert.deepEqual(seen.commits[0][1], draft)
+})
+test('adjusting an unsaved range across now follows the final end, including off-grid minutes', async () => {
+  const seen = await mount('day', { editor: { type: 'editor', fixedSpan: true, draft: spanning } })
+  const selected = () => find('.segments [aria-pressed=true]').textContent
+  assert.equal(selected(), '计划')
+  await editTime('结束时间', '11:00')
+  assert.equal(selected(), '实际记录')
+  await editTime('结束时间', '11:01')
+  assert.equal(selected(), '计划')
+  await editTime('结束时间', '10:52')
+  await act(async () => dispatch(find('form'), 'submit'))
+  assert.deepEqual(seen.commits[0][1], {
+    kind: 'log', title: '健身', cat: 'health', note: '室内',
+    ranges: [[timeAt(day, 630), timeAt(day, 652)]],
+  })
+})
+test('a deliberate plan stays a plan when its time changes into the past', async () => {
+  const seen = await mount('day', { editor: { type: 'editor', draft: spanning } })
+  await editTime('结束时间', '10:45')
+  await click(find('.segments button:first-child'))
+  await editTime('结束时间', '10:55')
+  await act(async () => dispatch(find('form'), 'submit'))
+  assert.deepEqual(seen.commits[0][1], { ...spanning, end: timeAt(day, 655) })
+})
+test('a task ending before submit becomes a new log without consuming its source', async () => {
+  const task = { ...appointment, value: { kind: 'task', title: '健身', cat: 'health', duration: 60 } }
+  let clock = now
+  const seen = await mount('day', {
+    editor: { type: 'editor', entry: task, draft: spanning, assign: true },
+    extra: { planner: { now: () => clock } },
+  })
+  clock = spanning.end
+  await act(async () => dispatch(find('form'), 'submit'))
+  const [id, value, base] = seen.commits[0]
+  assert.notEqual(id, task.id)
+  assert.equal(base, undefined)
+  assert.equal(value.kind, 'log')
+  assert.deepEqual(value.ranges, [[spanning.start, spanning.end]])
+})
+test('editing an existing plan in the past keeps its kind and id', async () => {
+  const seen = await mount('day', { editor: { type: 'editor', entry: appointment } })
+  await editTime('结束时间', '10:20')
+  await act(async () => dispatch(find('form'), 'submit'))
+  assert.equal(seen.commits[0][0], appointment.id)
+  assert.equal(seen.commits[0][1].kind, 'plan')
 })
 test('a past task can supply the title and category without overwriting the task or range', async () => {
   const task = { ...appointment, value: { kind: 'task', title: '统计', cat: 'work', duration: 45 } }

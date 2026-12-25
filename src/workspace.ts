@@ -8,7 +8,14 @@ import type { UpdateState } from './desktop.ts'
 
 import type { Labels, labelView } from './labels.ts'
 export type Panel =
-  | { type: 'editor'; entry?: Entry; draft?: Plan | Log | Task; assign?: boolean; fixedSpan?: boolean }
+  | {
+      type: 'editor'
+      entry?: Entry
+      draft?: Plan | Log | Task
+      assign?: boolean
+      fixedSpan?: boolean
+      explicitKind?: boolean
+    }
   | { type: 'finish'; timer: Entry<Timer> }
   | { type: 'timerLink'; timerId?: string }
   | { type: 'overlap'; ids: string[]; who: string }

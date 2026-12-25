@@ -560,8 +560,18 @@ export function draft(day: string, minute: number, duration = 60, task?: Task): 
       : timeAt(day, Math.min(1440, start + duration)),
   }
 }
-// Classify a new slot once at creation. Existing plans never turn into time
-// worked just because the clock advances or a user moves them.
+// Only for uncommitted personal slots. Moving a saved plan keeps its kind.
+export function classifySlot(slot: Plan | Log, now: number): Plan | Log {
+  const { title, cat, note } = slot
+  if (slot.kind === 'log') {
+    if (slot.planId || slot.hidden || slot.ranges.length !== 1) return slot
+    const [[start, end]] = slot.ranges
+    if (end <= now || end <= start) return slot
+    return { kind: 'plan', title, cat, note, start, end }
+  }
+  if (slot.guest || slot.end > now || slot.end <= slot.start) return slot
+  return { kind: 'log', title, cat, note, ranges: [[slot.start, slot.end]] }
+}
 export function slotDraft(
   day: string,
   minute: number,
@@ -569,15 +579,7 @@ export function slotDraft(
   duration = 60,
   task?: Task,
 ): Plan | Log {
-  const plan = draft(day, minute, duration, task)
-  if (plan.end > now) return plan
-  return {
-    kind: 'log',
-    title: plan.title,
-    cat: plan.cat,
-    note: plan.note,
-    ranges: [[plan.start, plan.end]],
-  }
+  return classifySlot(draft(day, minute, duration, task), now)
 }
 export function nextStart(day: string, now: number) {
   return day === iso(now) ? Math.min(1425, Math.ceil(dayMinutes(now, day) / 15) * 15) : 9 * 60

@@ -358,7 +358,7 @@ export function Timeline({
   locate: Focus
   turn: (n: number, minute?: number) => void
 }) {
-  const { day, now, today, me, other, filters, prefs, commit, open, notify, timer } = useDesk()
+  const { day, now, today, me, other, filters, prefs, commit, open, notify, timer, planner } = useDesk()
   const paired = !!other && !prefs.single
   const paper = useRef<HTMLDivElement>(null),
     mine = useRef<HTMLDivElement>(null)
@@ -542,7 +542,7 @@ export function Timeline({
     const start = g.preview.start,
       end = Math.min(1440, g.preview.end)
     if (!g.block) {
-      open({ type: 'editor', draft: slotDraft(day, start, now, end - start), fixedSpan: true })
+      open({ type: 'editor', draft: slotDraft(day, start, planner.now(), end - start), fixedSpan: true })
       return
     }
     const { entry } = g.block
@@ -654,7 +654,7 @@ export function Timeline({
             if (e.target === mine.current && Date.now() > suppress.current)
               open({
                 type: 'editor',
-                draft: slotDraft(day, position(e.clientY), now),
+                draft: slotDraft(day, position(e.clientY), planner.now()),
               })
           }}
         >

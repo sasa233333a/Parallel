@@ -183,7 +183,7 @@ export function Status({ slim = false }: { slim?: boolean }) {
   )
 }
 export function Tasks() {
-  const { labels, entries, me, day, now, open, commit, notify } = useDesk()
+  const { labels, entries, me, day, planner, open, commit, notify } = useDesk()
   const beginDrag = useTaskDrag()
   const tasks = ofKind(entries, 'task').filter((row) => row.owner === me)
   const schedule = (task: Entry<Task>) =>
@@ -191,7 +191,7 @@ export function Tasks() {
       type: 'editor',
       assign: true,
       entry: task,
-      draft: draft(day, nextStart(day, now), task.value.duration, task.value),
+      draft: draft(day, nextStart(day, planner.now()), task.value.duration, task.value),
     })
   return (
     <section className="tasks">
@@ -349,6 +349,7 @@ export function TimerControls() {
           date = iso(t)
         open({
           type: 'editor',
+          explicitKind: request === 'timer:new:plan',
           draft:
             request === 'timer:new:task'
               ? { kind: 'task', title: '', cat: labels.first, duration: 30 }

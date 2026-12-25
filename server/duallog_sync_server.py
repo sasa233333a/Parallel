@@ -19,7 +19,7 @@ HOST = os.environ.get("PARALLEL_BIND", "127.0.0.1")
 PORT = int(os.environ.get("PARALLEL_PORT", "8127"))
 DATA_ROOT = Path(os.environ.get("PARALLEL_DATA", Path.home() / ".parallel" / "data")).expanduser()
 STATIC_ROOT = Path(os.environ.get("PARALLEL_WEB", Path(__file__).resolve().parent.parent / "dist"))
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 RATE_LOCK = threading.Lock()
 ATTEMPTS = collections.defaultdict(collections.deque)
 

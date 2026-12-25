@@ -400,6 +400,7 @@ export function errorMessage(error: unknown) {
   const code = error instanceof Error ? error.message : String(error)
   return messages[code] || '操作未完成，请稍后重试'
 }
+const longPollTimeout = 32_000
 export async function request<T>(
   path: string,
   token = '',
@@ -409,7 +410,7 @@ export async function request<T>(
   waiting?: AbortController,
 ): Promise<T> {
   const abort = waiting ?? new AbortController()
-  const timeout = setTimeout(() => abort.abort(), waiting ? 32000 : 15000)
+  const timeout = setTimeout(() => abort.abort(), waiting ? longPollTimeout : 15000)
   try {
     let response: Response
     try {
@@ -663,8 +664,16 @@ export class Planner {
       if (generation !== this.generation) return
       if (result.account.id !== owner) throw Error('signedOut')
       const received = Date.now()
-      const trip = Math.max(0, received - sentAt - (result.waitMs ?? 0))
-      if (Number.isFinite(result.time) && (trip < 3000 || !this.view.lastSync))
+      // A suspended tab can receive a stale reply before its timeout fires.
+      // Keep the previous offset (initially zero) until a reliable sample arrives.
+      const elapsed = received - sentAt
+      const waited = result.waitMs ?? 0
+      const trip = elapsed - waited
+      if (
+        Number.isSafeInteger(result.time) && result.time > 0 &&
+        Number.isSafeInteger(waited) && waited >= 0 && (shouldWait || waited === 0) &&
+        elapsed < longPollTimeout && trip >= 0 && trip < 3000
+      )
         this.clockOffset = result.time + Math.round(trip / 2) - received
       if (
         batch.length ||

@@ -99,7 +99,7 @@ function Agenda({
   sidebar?: boolean
   locate: Focus
 }) {
-  const { day, now, open, zoom, filters } = useDesk()
+  const { day, planner, open, zoom, filters } = useDesk()
   const list = data.byDay.get(day) || []
   const agenda = useRef<HTMLElement>(null)
   // A timer tick refreshes the list, but only explicit navigation should move the viewport.
@@ -122,9 +122,10 @@ function Agenda({
           {sidebar && (
             <button
               className="text-button"
-              onClick={() =>
-                open({ type: 'editor', draft: slotDraft(day, nextStart(day, now), now) })
-              }
+              onClick={() => {
+                const t = planner.now()
+                open({ type: 'editor', draft: slotDraft(day, nextStart(day, t), t) })
+              }}
             >
               添加日程
             </button>

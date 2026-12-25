@@ -52,7 +52,7 @@ export function WeekCanvas({
   locate: Focus
   turn: (n: number, minute?: number) => void
 }) {
-  const { prefs, now, today, day, me, other, view, commit, notify, open, pickDay, zoom } = useDesk()
+  const { prefs, now, today, day, me, other, view, commit, notify, open, pickDay, zoom, planner } = useDesk()
   const paired = !!other && !prefs.single
   const people = paired ? [me, other] : [me]
   const peer = view.session?.partner?.displayName || '搭档'
@@ -174,7 +174,7 @@ export function WeekCanvas({
     const { date, start, end, block } = g.view
     if (!block || g.mode === 'create') {
       pickDay(date)
-      open({ type: 'editor', draft: slotDraft(date, start, now, end - start), fixedSpan: true })
+      open({ type: 'editor', draft: slotDraft(date, start, planner.now(), end - start), fixedSpan: true })
       return
     }
     const change = retime(block, date, start, end, g.mode, now)
@@ -292,7 +292,7 @@ export function WeekCanvas({
                               draft: slotDraft(
                                 d,
                                 Math.min(1425, Math.floor(position(e.clientY) / 15) * 15),
-                                now,
+                                planner.now(),
                               ),
                             })
                         }}

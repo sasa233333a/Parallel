@@ -15,6 +15,7 @@ import {
   iso,
   clock,
   offset,
+  slotDraft,
   timeAt,
   blocksFor,
   blockIds,
@@ -1130,6 +1131,48 @@ test('one-shot geolocation minimizes precision and handles denial or timeout wit
   )
 })
 
+async function simulatedClock(t) {
+  const planner = await client()
+  const session = { account: { id: user }, partner: null, pairId: 'test', sessionToken: 'test' }
+  await planner.mount(session)
+  let local = at('06:43')
+  let response
+  t.mock.method(Date, 'now', () => local)
+  t.mock.method(globalThis, 'fetch', async () => {
+    local += response.elapsed
+    return Response.json({
+      ...session, changes: [], cursor: 0, results: [], reset: false,
+      time: response.server, waitMs: response.waitMs,
+    })
+  })
+  const sample = async (elapsed, server, waitMs = 0, poll = false) => {
+    response = { elapsed, server, waitMs }
+    await planner.sync(poll)
+    assert.equal(planner.view.status, 'online')
+    assert.equal(planner.view.lastSync, local)
+    return planner.now() - local
+  }
+  return { planner, sample }
+}
+test('an eight-hour delay on the first sync cannot backdate new calendar slots', async (t) => {
+  const { planner, sample } = await simulatedClock(t)
+  assert.equal(await sample(8 * HOUR, at('06:43')), 0)
+  assert.equal(planner.now(), at('14:43'))
+  for (const [start, duration] of [[600, 30], [630, 90], [720, 60]])
+    assert.equal(slotDraft(day, start, planner.now(), duration).kind, 'log')
+  assert.equal(await sample(200, Date.now() + 1100), 1000)
+})
+test('clock samples reject slow or inconsistent trips and account for legitimate long polls', async (t) => {
+  const { sample } = await simulatedClock(t)
+  assert.equal(await sample(3000, Date.now()), 0)
+  assert.equal(await sample(100, Date.now() + 2050), 2000)
+  assert.equal(await sample(5000, Date.now()), 2000)
+  assert.equal(await sample(-100, Date.now()), 2000)
+  assert.equal(await sample(100, Date.now(), 150, true), 2000)
+  assert.equal(await sample(100, Date.now(), -50, true), 2000)
+  assert.equal(await sample(8 * HOUR, Date.now(), 8 * HOUR, true), 2000)
+  assert.equal(await sample(17_200, Date.now() + 18_100, 17_000, true), 1000)
+})
 test('live clock follows the server, wakes another device and never sends duration ticks', async () => {
   const phone = await client(),
     pc = await client()

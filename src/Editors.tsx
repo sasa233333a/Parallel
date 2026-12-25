@@ -6,6 +6,7 @@ import { Picker } from './Picker.tsx'
 import { Switch } from './Switch.tsx'
 import {
   belongs,
+  classifySlot,
   clock,
   compact,
   dateText,
@@ -271,22 +272,28 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
   const [selection, selectTask] = useState<{ task: Entry<Task>; original: Plan | Log }>()
   const [fixedSpan, fixSpan] = useState(panel.fixedSpan)
   const [showTasks, showAllTasks] = useState(false)
-  // Backfilling from a task copies its details. Only scheduling a future plan
-  // consumes the task, so a past entry never overwrites it.
-  const copyTask =
-    (panel.assign && panel.draft?.kind === 'log') || selection?.original.kind === 'log'
-  const base = copyTask ? undefined : (selection?.task ?? panel.entry)
-  const assigning = !copyTask && (panel.assign || !!selection)
-  const init = panel.draft || base?.value || draft(day, nextStart(day, now))
-  const [item, set] = useState<Plan | Log | Task>(() =>
+  const [explicitKind, chooseKind] = useState(!!panel.explicitKind)
+  const automatic = !explicitKind && (!panel.entry || panel.assign)
+  const init = panel.draft || panel.entry?.value || draft(day, nextStart(day, now))
+  const [input, set] = useState<Plan | Log | Task>(() =>
     init.kind === 'timer' || init.kind === 'journal' || init.kind === 'label'
       ? draft(day, nextStart(day, now))
-      : !base && !init.title && filters.active?.owner === me && !filters.active.archived
+      : !panel.entry && !init.title && filters.active?.owner === me && !filters.active.archived
         ? { ...init, cat: filters.active.cat }
-        : !base && !init.title && labels.get(init.cat).archived
+        : !panel.entry && !init.title && labels.get(init.cat).archived
           ? { ...init, cat: labels.first }
           : init,
   )
+  // Re-evaluate an unsaved slot after edits and at the minute boundary.
+  // A task supplies details for a log, but only a plan consumes the task.
+  const itemAt = (time: number) =>
+    automatic && input.kind !== 'task' ? classifySlot(input, time) : input
+  const item = itemAt(planner.now())
+  const source = selection?.task ?? panel.entry
+  const baseFor = (value: Plan | Log | Task) =>
+    value.kind === 'log' && source?.value.kind === 'task' ? undefined : source
+  const base = baseFor(item)
+  const assigning = item.kind === 'plan' && (panel.assign || !!selection)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -341,11 +348,14 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
             ? '编辑日程'
             : '新建日程'
   const changeKind = (kind: string) => {
-    if (item.kind === kind || !spans.length) return
+    if (!spans.length) return
+    chooseKind(true)
+    if (item.kind === kind) return set(item)
     const [s, e] = spans[0]
     const common = { title: item.title, cat: item.cat, note: item.note }
-    if (kind === 'log' && e > now) {
-      const finish = Math.floor(now / MINUTE) * MINUTE
+    const time = planner.now()
+    if (kind === 'log' && e > time) {
+      const finish = Math.floor(time / MINUTE) * MINUTE
       set({ ...common, kind: 'log', ranges: [[s < finish ? s : finish - 30 * MINUTE, finish]] })
       return
     }
@@ -374,9 +384,10 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
         )
       )
         return setError('结束要晚于开始，各段时间不能重叠，单段最长 7 天')
-      if (item.kind === 'log' && spans.some(([, end]) => end > planner.now() + 1000))
+      const time = planner.now()
+      const value = { ...(mode === 'save' ? itemAt(time) : item), title: item.title.trim() }
+      if (value.kind === 'log' && spans.some(([, end]) => end > time + 1000))
         return setError('实际记录不能晚于现在')
-      const value = { ...item, title: item.title.trim() }
       if (value.kind === 'plan') {
         if (mode === 'skip') value.skipped = !value.skipped
         if (mode === 'timer') value.skipped = false
@@ -390,19 +401,20 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
         )
           value.answer = 'pending'
       }
-      const changed = JSON.stringify(base?.value) !== JSON.stringify(value)
+      const target = baseFor(value)
+      const changed = JSON.stringify(target?.value) !== JSON.stringify(value)
       if (changed)
         await saveToCalendar(
-          id,
+          target?.id ?? newId,
           value,
-          base,
+          target,
           mode === 'timer'
             ? undefined
             : value.kind === 'plan' && value.guest && value.answer === 'pending'
               ? '已保存，待对方确认'
-              : assigning
+              : target?.value.kind === 'task' && value.kind === 'plan'
                 ? '已安排到日程'
-                : base
+                : target
                   ? '修改已保存'
                   : value.kind === 'task'
                     ? '已加入待办'
@@ -513,10 +525,8 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
               start={s}
               end={e}
               change={(a, b) => {
-                if (plan) {
-                  if (b - a !== plan.end - plan.start) fixSpan(true)
-                  set({ ...plan, start: a, end: b })
-                }
+                if (b - a !== e - s) fixSpan(true)
+                if (plan) set({ ...plan, start: a, end: b })
                 if (item.kind === 'log') {
                   const ranges = [...item.ranges]
                   ranges[idx] = [a, b]
@@ -707,7 +717,7 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
                       type: 'editor',
                       entry: base,
                       assign: true,
-                      draft: draft(day, nextStart(day, now), item.duration, item),
+                      draft: draft(day, nextStart(day, planner.now()), item.duration, item),
                     })
                   }
                 >
