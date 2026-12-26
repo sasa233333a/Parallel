@@ -32,6 +32,7 @@ type Preview = {
   top: number
   start: number
   end: number
+  rangeOffset?: number
   block?: Block
 }
 type Drag = BlockDrag & {
@@ -43,6 +44,19 @@ type Drag = BlockDrag & {
   view?: Preview
 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+
+function PreviewTime({ date, mode, start, end, rangeOffset }: Preview) {
+  const from = clock(timeAt(date, start))
+  const to = end === 1440 ? '24:00' : clock(timeAt(date, end))
+  if (mode === 'start') return from
+  if (mode === 'end') return to
+  return (
+    <span className="week-ghost-range" style={{ top: rangeOffset }}>
+      {from} – {to}
+    </span>
+  )
+}
+
 export function WeekCanvas({
   data,
   locate,
@@ -145,7 +159,12 @@ export function WeekCanvas({
       } else end = bound === start ? start + 30 : bound
     }
     const top = g.seam ? dayMinutes(g.seam, date) : start
-    g.view = { date, mode: g.mode, top, start, end: Math.min(1440, end), block: g.block }
+    // Above the selection by default. Near the sticky header place the
+    // floating range below a short selection or inside a long one.
+    const room = top * unit - scroll.current!.scrollTop
+    const rangeOffset =
+      room < 42 ? Math.max(-room, clamp((end - top) * unit, 22, 40)) + 6 : undefined
+    g.view = { date, mode: g.mode, top, start, end: Math.min(1440, end), block: g.block, rangeOffset }
     setPreview(g.view)
   }
   function move(x: number, y: number, ev: Event) {
@@ -351,6 +370,7 @@ export function WeekCanvas({
                               className={
                                 'week-event ' +
                                 cls +
+                                (cardHeight < 42 ? ' one-line' : '') +
                                 (timed?.running ? ' live-timer' : '') +
                                 (attached ? ' with-tail' : '') +
                                 (timed && cardHeight < 16 ? ' timer-slim' : '') +
@@ -396,10 +416,7 @@ export function WeekCanvas({
                               height: Math.max(22, (preview.end - preview.top) * unit),
                             }}
                           >
-                            {preview.mode !== 'end' && clock(timeAt(d, preview.start))}
-                            {(preview.mode === 'create' || preview.mode === 'move') && '–'}
-                            {preview.mode !== 'start' &&
-                              (preview.end === 1440 ? '24:00' : clock(timeAt(d, preview.end)))}
+                            <PreviewTime {...preview} />
                           </div>
                         )}
                       </div>

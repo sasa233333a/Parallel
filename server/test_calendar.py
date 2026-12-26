@@ -305,6 +305,86 @@ class CalendarTests(unittest.TestCase):
         self.request(b, "@leave", {})
         self.assertIsNone(self.request(b, "auth/me")["partner"])
 
+    def test_avatar_changes_between_polls_do_not_wait_for_calendar_or_presence(self):
+        from PIL import Image
+
+        self.link()
+        a, b = self.a, self.b
+        raw = io.BytesIO()
+        Image.new("RGB", (256, 256), "#316499").save(raw, "JPEG")
+        image = base64.b64encode(raw.getvalue()).decode("ascii")
+        before = self.request(b, "@changes", {"avatars": []})
+        poll = {"cursor": before["cursor"], "partner": a["account"]["id"], "wait": True}
+
+        def check_poll(known, should_wait=False):
+            with patch.object(self.server.updated, "wait_for", return_value=False) as wait:
+                result = self.request(b, "@changes", dict(poll, avatars=known))
+            self.assertEqual(wait.called, should_wait)
+            self.assertEqual(result["cursor"], before["cursor"])
+            return result["partner"]
+
+        first = self.request(a, "auth/avatar", {"base": "", "image": image})["account"]
+        self.assertEqual(check_poll([])["avatar"], first["avatar"])
+        key = first["avatarId"]
+        self.assertNotIn("avatar", check_poll([key], should_wait=True))
+        self.assertNotIn("avatarId", check_poll(None, should_wait=True))
+        changed = self.request(a, "auth/avatar", {"base": key, "image": image})["account"]
+        self.assertEqual(check_poll([key])["avatarId"], changed["avatarId"])
+        self.request(a, "auth/avatar", {"base": changed["avatarId"], "image": None})
+        self.assertNotIn("avatarId", check_poll([changed["avatarId"]]))
+
+    def test_profile_revision_migrates_existing_users_and_orders_both_members_snapshots(self):
+        path = self.server.data / "calendar.sqlite3"
+        a, b = self.a, self.b
+        self.assertEqual(a["profileRev"], 0)
+        with store.transaction(path) as db:
+            db.execute("ALTER TABLE users DROP COLUMN profile_rev")
+        store.initialize(path)
+        self.assertEqual(self.request(a, "auth/me")["profileRev"], 0)
+        self.assertEqual(self.request(a, "auth/name", {"name": "A1"})["profileRev"], 1)
+        self.assertEqual(self.request(b, "auth/me")["profileRev"], 0)
+        self.link()
+        self.assertEqual(b["profileRev"], 1)
+        self.assertEqual(self.request(a, "@members")["profileRev"], 2)
+        self.assertEqual(self.request(b, "auth/name", {"name": "B2"})["profileRev"], 2)
+        self.assertEqual(self.request(a, "@changes", {"active": True})["profileRev"], 3)
+        self.assertEqual(self.request(a, "@changes", {})["profileRev"], 3)
+        store.initialize(path)
+        self.assertEqual(self.request(b, "@leave", {})["profileRev"], 3)
+        self.assertEqual(self.request(a, "auth/me")["profileRev"], 4)
+        self.request(b, "auth/name", {"name": "B3"})
+        self.assertEqual(self.request(a, "auth/me")["profileRev"], 4)
+
+    def test_profile_revision_catches_upload_and_removal_between_empty_polls(self):
+        from PIL import Image
+
+        self.link()
+        a, b = self.a, self.b
+        before = self.request(b, "@changes", {"avatars": []})
+        raw = io.BytesIO()
+        Image.new("RGB", (256, 256), "#316499").save(raw, "JPEG")
+        image = base64.b64encode(raw.getvalue()).decode("ascii")
+        first = self.request(a, "auth/avatar", {"base": "", "image": image})
+        self.assertEqual(first["profileRev"], 2)
+        self.assertEqual(self.request(b, "@changes", {"avatars": []})["profileRev"], 2)
+        self.request(a, "auth/avatar", {"base": "", "image": None}, 409)
+        removed = self.request(a, "auth/avatar", {"base": first["account"]["avatarId"], "image": None})
+        self.assertEqual(removed["profileRev"], 3)
+        poll = {"cursor": before["cursor"], "partner": a["account"]["id"], "wait": True,
+                "avatars": [], "profileRev": before["profileRev"]}
+        with patch.object(self.server.updated, "wait_for", return_value=False) as wait:
+            result = self.request(b, "@changes", poll)
+            wait.assert_not_called()
+            self.assertEqual(result["profileRev"], 3)
+            self.assertNotIn("avatarId", result["partner"])
+            self.assertEqual(result["cursor"], before["cursor"])
+            self.request(b, "@changes", dict(poll, profileRev=3))
+            wait.assert_called_once()
+            wait.reset_mock()
+            del poll["profileRev"]
+            self.request(b, "@changes", poll)
+            wait.assert_called_once()
+
     def test_collision_and_tombstones(self):
         first = self.exchange(self.a, self.op())
         rev = first["cursor"]

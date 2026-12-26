@@ -10,9 +10,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Parallel")]
 [assembly: AssemblyDescription("Parallel")]
 [assembly: AssemblyProduct("Parallel")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
-[assembly: AssemblyInformationalVersion("1.1.1")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
 
 namespace DualLog
 {

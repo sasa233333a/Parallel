@@ -36,7 +36,7 @@ window.HTMLElement.prototype.scrollTo = function ({ top }) {
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   appType: 'custom',
   optimizeDeps: { noDiscovery: true, include: [] },
   logLevel: 'error',
@@ -100,7 +100,7 @@ async function mount(period, options = {}) {
     locate: { serial: 0 },
     turn: (...args) => events.turns.push(args),
   }
-  const prefs = { theme: 'auto', height: 60, plans: true, single: false, wake: 7, sleep: 23, period }
+  const prefs = { theme: 'auto', textSize: 'standard', height: 60, plans: true, single: false, wake: 7, sleep: 23, period }
   const data = calendarData(
     entries,
     'me',

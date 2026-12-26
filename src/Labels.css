@@ -68,7 +68,7 @@
   flex: none;
 }
 .line.custom-color span {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-variant-numeric: tabular-nums;
 }
 .swatches {
@@ -145,7 +145,7 @@
 }
 .sidebar-tag {
   width: 100%;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 450;
   height: 36px;
   padding: 0 9px;
@@ -189,7 +189,7 @@
   min-height: 31px;
   padding: 4px 10px;
   max-width: 62%;
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .active-filter b {
   font-weight: 500;
@@ -200,7 +200,7 @@
   color: var(--secondary);
 }
 .active-filter small {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 @media (hover: hover) {
   .sidebar-tag:hover {

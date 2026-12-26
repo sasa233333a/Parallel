@@ -33,7 +33,8 @@ SCHEMA = """
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(
  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
- password TEXT NOT NULL, room TEXT NOT NULL, seen INTEGER DEFAULT 0);
+ password TEXT NOT NULL, room TEXT NOT NULL, seen INTEGER DEFAULT 0,
+ profile_rev INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS user_room ON users(room);
 CREATE TABLE IF NOT EXISTS avatars(
  owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -107,6 +108,8 @@ def initialize(path: Path):
     # Existing pairs predate shared labels. Reconciliation writes only missing
     # or different definitions and leaves event IDs, timings and references alone.
     with transaction(path) as db:
+        if not any(row["name"] == "profile_rev" for row in db.execute("PRAGMA table_info(users)")):
+            db.execute("ALTER TABLE users ADD COLUMN profile_rev INTEGER NOT NULL DEFAULT 0")
         pairs = db.execute(
             "SELECT a.id,b.id FROM users a JOIN users b ON a.room=b.room AND a.id<b.id"
         ).fetchall()
@@ -206,6 +209,7 @@ def profile(db, user, known=()):
         return data
 
     return {
+        "profileRev": user["profile_rev"],
         "account": {"id": user["id"], "displayName": user["name"], "email": user["email"], **avatar(user["id"])},
         "pairId": user["room"],
         "partner": {
@@ -217,6 +221,13 @@ def profile(db, user, known=()):
         if other
         else None,
     }
+
+
+def updated_profile(db, owner, room):
+    # Each member's full snapshot includes the other member. Keep the counter
+    # on the account so it survives photo deletion and switching rooms.
+    db.execute("UPDATE users SET profile_rev=profile_rev+1 WHERE room=?", (room,))
+    return profile(db, one(db, "SELECT * FROM users WHERE id=?", owner))
 
 
 def authenticate(db, body, register):
@@ -281,7 +292,7 @@ def join(db, user, code):
     db.execute("UPDATE invites SET state='accepted' WHERE id=?", (item["id"],))
     db.execute("UPDATE users SET room=? WHERE id=?", (item["room"], user["id"]))
     merge_labels(db, item["issuer"], user["id"])
-    return profile(db, one(db, "SELECT * FROM users WHERE id=?", user["id"]))
+    return updated_profile(db, user["id"], item["room"])
 
 
 def record(row):
@@ -454,7 +465,7 @@ def leave(db, user):
                 item.pop("guest")
                 item.pop("answer")
                 save(db, row["id"], member, item)
-        db.execute("UPDATE users SET room=?, seen=0 WHERE id=?", (uid("r"), member))
+        db.execute("UPDATE users SET room=?, seen=0, profile_rev=profile_rev+1 WHERE id=?", (uid("r"), member))
     return profile(db, one(db, "SELECT * FROM users WHERE id=?", user["id"]))
 
 
@@ -634,6 +645,21 @@ def legacy_item(item):
     return item
 
 
+def known_avatars(body):
+    known = body.get("avatars")
+    check(known is None or (isinstance(known, list) and len(known) <= 2 and
+                           all(isinstance(k, str) and KEY.fullmatch(k) for k in known)))
+    return known
+
+
+def avatars_current(db, actor, partner, body):
+    known = known_avatars(body)
+    if known is None:  # Legacy clients do not cache photos.
+        return True
+    rows = db.execute("SELECT version FROM avatars WHERE owner IN (?,?)", (actor, partner))
+    return set(known) == {row["version"] for row in rows}
+
+
 def exchange(db, user, body):
     actor = user["id"]
     other = partner_for(db, user)
@@ -641,9 +667,7 @@ def exchange(db, user, body):
     cursor, ops = body.get("cursor", 0), body.get("ops", [])
     check(type(cursor) is int and 0 <= cursor < 2**53)
     check(isinstance(ops, list) and len(ops) <= 150)
-    known = body.get("avatars")
-    check(known is None or (isinstance(known, list) and len(known) <= 2 and
-                           all(isinstance(k, str) and KEY.fullmatch(k) for k in known)))
+    known = known_avatars(body)
     supports_labels = body.get("labels") is True
     results = []
     for op in ops:
@@ -743,7 +767,7 @@ def dispatch(db, method, route, body, token):
         return profile(db, user)
     if method == "POST" and route == ["auth", "avatar"]:
         change_avatar(db, user, body)
-        return profile(db, user)
+        return updated_profile(db, user["id"], user["room"])
     if method == "POST" and route == ["auth", "logout"]:
         db.execute("DELETE FROM sessions WHERE digest=?", (digest(token),))
         return {"ok": True}
@@ -751,7 +775,7 @@ def dispatch(db, method, route, body, token):
         label = str(body.get("name") or "").strip()
         check(1 <= len(label) <= 24, "name")
         db.execute("UPDATE users SET name=? WHERE id=?", (label, user["id"]))
-        return profile(db, session(db, token))
+        return updated_profile(db, user["id"], user["room"])
     if method == "POST" and route == ["invites", "accept"]:
         return join(db, user, body.get("code"))
     if method == "DELETE" and len(route) == 2 and route[0] == "invites":

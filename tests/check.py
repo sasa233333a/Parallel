@@ -19,8 +19,9 @@ def main():
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
             env = {**os.environ, "QA_ORIGIN": f"http://127.0.0.1:{httpd.server_port}"}
+            tests = sorted((ROOT / "tests").glob("*.test.mjs"))
             subprocess.run(
-                ["node", "--test", "tests/calendar.test.mjs", "tests/views.test.mjs"],
+                ["node", "--test", *tests],
                 env=env,
                 cwd=ROOT,
                 check=True,

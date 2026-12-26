@@ -16,7 +16,7 @@
   app-region: no-drag;
 }
 #root .app .brand img { -webkit-user-drag: none; }
-#root .app .brand { font-size: 17px; gap: 9px; }
+#root .app .brand { font-size: var(--text-headline); gap: 9px; }
 #root .app .brand img { width: 24px; height: 24px; }
 
 /* Keep the numeric clock and its actions together. Only the task name
@@ -33,7 +33,7 @@
 #root .app .right .timer-title {
   grid-column: 1 / -1;
   max-width: calc(100% - var(--win-keys) + 10px);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,7 +58,7 @@
   gap: 6px;
 }
 #root .app.pad .toolbar .period-segment { width: 145px; }
-#root .app.pad .toolbar .date-button { font-size: 17px; gap: 4px; }
+#root .app.pad .toolbar .date-button { font-size: var(--text-headline); gap: 4px; }
 #root .app.pad .toolbar .date-controls > .icon { width: 27px; }
 #root .app.pad .toolbar .tools > .icon { width: 36px; height: 36px; min-height: 36px; }
 #root .app.pad .toolbar .tools .create { border: none; }
@@ -110,7 +110,7 @@
     grid-template-columns: 27px minmax(0, 1fr) 27px;
   }
   #root .app.phone .stage > .period-switch .step { width: 27px; }
-  #root .app.phone .stage > .period-switch .period-segment button { font-size: 14px; }
+  #root .app.phone .stage > .period-switch .period-segment button { font-size: var(--text-body); }
   #root .app.phone .week-range { display: none; }
   #root .app.phone .week-narrow { display: inline; }
 }

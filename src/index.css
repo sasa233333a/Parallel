@@ -1,8 +1,32 @@
+:root[data-text-size='small'] {
+  --text-scale: 0.9;
+}
+:root[data-text-size='large'] {
+  --text-scale: 1.12;
+}
+:root[data-text-size='extra-large'] {
+  --text-scale: 1.24;
+}
 :root {
+  /* Scale type independently of the time grid, icon sizes and touch targets. */
+  --text-scale: 1;
+  --text-micro: calc(10px * var(--text-scale));
+  --text-caption-sm: calc(11px * var(--text-scale));
+  --text-caption: calc(12px * var(--text-scale));
+  --text-footnote: calc(13px * var(--text-scale));
+  --text-body: calc(14px * var(--text-scale));
+  --text-callout: calc(15px * var(--text-scale));
+  --text-title: calc(16px * var(--text-scale));
+  --text-headline: calc(17px * var(--text-scale));
+  --text-heading: calc(18px * var(--text-scale));
+  --text-heading-lg: calc(19px * var(--text-scale));
+  --text-title-sm: calc(20px * var(--text-scale));
+  --text-title-md: calc(21px * var(--text-scale));
+  --text-title-lg: calc(22px * var(--text-scale));
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
@@ -45,7 +69,6 @@
   --control: 38px;
   --action-size: 36px;
   --action-gap: 8px;
-  --title: 16px;
   --study: #116cd7;
   --work: #0d846c;
   --life: #ba6810;
@@ -284,15 +307,15 @@ p {
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 21px;
+  font-size: var(--text-title-md);
 }
 h2 {
-  font-size: var(--title);
+  font-size: var(--text-title);
   letter-spacing: -0.025em;
   font-weight: 650;
 }
 h3 {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 strong,
@@ -303,11 +326,11 @@ small,
 .muted {
   color: var(--secondary);
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 .muted {
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .row,
 .actions,
@@ -346,7 +369,7 @@ small,
 }
 .text-button {
   min-height: 34px;
-  font-size: 13px;
+  font-size: var(--text-footnote);
   padding-inline: 4px;
   gap: 5px;
   font-weight: 500;
@@ -362,7 +385,7 @@ small,
   min-height: 42px;
   padding: 9px 16px;
   line-height: 1.25;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 .primary {
@@ -433,7 +456,7 @@ small,
   min-width: 0;
 }
 .name-stack small {
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.4;
 }
 .name-stack small svg {
@@ -453,7 +476,7 @@ small,
   border-radius: 50%;
   background: var(--touch);
   color: var(--blue);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 660;
   line-height: 1;
 }
@@ -524,7 +547,7 @@ small,
   flex: none;
 }
 .sheet-head h2 {
-  font-size: 17px;
+  font-size: var(--text-headline);
   text-align: center;
 }
 .sheet-head .icon {
@@ -558,7 +581,7 @@ small,
 }
 .field h3,
 .group h3 {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   color: var(--secondary);
 }
 .group {
@@ -654,7 +677,7 @@ small,
 }
 .invite-preview p {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   margin-top: 7px;
 }
 .conflict {
@@ -670,7 +693,7 @@ small,
 }
 .problem {
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   padding: 8px 12px;
   background: color-mix(in srgb, var(--danger) 7%, transparent);
   border-radius: var(--rad);
@@ -686,7 +709,7 @@ small,
   flex: 1;
   min-height: 32px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   border-radius: var(--rad-inner);
 }
 .segments button[aria-pressed='true'] {
@@ -696,7 +719,7 @@ small,
   font-weight: 600;
 }
 .title-input {
-  font-size: 18px;
+  font-size: var(--text-heading);
   font-weight: 600;
   border: none;
   min-height: 50px;
@@ -742,7 +765,7 @@ small,
   flex: none;
 }
 .entry-title {
-  font-size: 21px;
+  font-size: var(--text-title-md);
 }
 .times label {
   display: flex;
@@ -757,7 +780,7 @@ small,
 .times input {
   min-height: 36px;
   padding: 6px;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: center;
   appearance: none;
 }
@@ -799,7 +822,7 @@ small,
   gap: 4px;
 }
 .time-summary summary {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   color: var(--blue);
   line-height: 40px;
   padding-block: 2px;
@@ -810,7 +833,7 @@ small,
   line-height: 1.75;
 }
 .time-summary strong {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale));
   line-height: 1.2;
   font-weight: 550;
   letter-spacing: -0.04em;
@@ -855,13 +878,13 @@ small,
   input,
   textarea,
   .times input {
-    font-size: 16px;
+    font-size: var(--text-title);
   }
   .primary,
   .secondary,
   .danger-fill {
     min-height: 46px;
-    font-size: 15px;
+    font-size: var(--text-callout);
   }
   .sheet {
     width: min(100%, 560px);
@@ -887,13 +910,13 @@ small,
   }
   .segments button {
     min-height: 40px;
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .line {
     min-height: 47px;
   }
   .text-button {
-    font-size: 14px;
+    font-size: var(--text-body);
     min-height: 42px;
   }
 }
@@ -907,7 +930,7 @@ small,
   }
   .times label > span {
     grid-column: 1/-1;
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
   .group.times input:is([type='date'], [type='time']) {
     width: 100%;
@@ -923,7 +946,7 @@ small,
     right: 10px;
   }
   .sheet-head h2 {
-    font-size: 16px;
+    font-size: var(--text-title);
   }
 }
 @keyframes pop {

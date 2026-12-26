@@ -321,6 +321,349 @@ const sync = async (p) => {
   await p.sync()
   assert.equal(p.view.status, 'online', p.view.issue)
 }
+const pairedSession = {
+  account: { id: user, displayName: 'Me' },
+  partner: { id: 'peer', displayName: 'Peer', online: false },
+  pairId: 'pair', sessionToken: 'token',
+}
+const peerPhoto = { ...pairedSession.partner, avatarId: 'photo-one', avatar: 'data:image/webp;base64,AQ==' }
+function exchangeWith(partner) {
+  return Response.json({
+    ...pairedSession, partner, changes: [], cursor: 1, results: [], reset: false,
+    time: Date.now(), waitMs: 0,
+  })
+}
+test('a delayed avatar save cannot erase a partner photo received by a long poll', async (t) => {
+  const db = key('device')
+  const p = await client(db)
+  await p.useSession(pairedSession)
+  const upload = Promise.withResolvers()
+  const own = { ...pairedSession.account, avatarId: 'photo-me', avatar: 'data:image/webp;base64,Ag==' }
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    url.endsWith('/auth/avatar') ? upload.promise : exchangeWith(peerPhoto),
+  )
+  const saving = p.setAvatar('jpeg', '')
+  await p.sync(true)
+  assert.equal(p.view.session.partner.avatar, peerPhoto.avatar)
+  upload.resolve(Response.json({ ...pairedSession, account: own }))
+  await saving
+  assert.deepEqual(p.view.session.account, own)
+  assert.equal(p.view.session.partner.avatar, peerPhoto.avatar)
+  assert.equal((await client(db)).view.session.partner.avatar, peerPhoto.avatar)
+})
+test('an older tab cannot persist a stale partner photo over a newer one', async (t) => {
+  const db = key('device')
+  const first = await client(db)
+  await first.useSession(pairedSession)
+  const second = await client(db)
+  const delayed = Promise.withResolvers()
+  let count = 0
+  t.mock.method(globalThis, 'fetch', async () => ++count === 1 ? delayed.promise : exchangeWith(peerPhoto))
+  const poll = first.sync(true)
+  await sync(second)
+  delayed.resolve(exchangeWith({ ...pairedSession.partner, online: true }))
+  await poll
+  assert.equal((await client(db)).view.session.partner.avatar, peerPhoto.avatar)
+  assert.equal(first.view.session.partner.avatar, peerPhoto.avatar)
+})
+test('a delayed rename cannot restore a removed photo, and cached replies retain the image', async (t) => {
+  const db = key('device')
+  const p = await client(db)
+  const initial = { ...pairedSession, partner: peerPhoto }
+  await p.useSession(initial)
+  const rename = Promise.withResolvers()
+  let removed = false
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/auth/name')) return rename.promise
+    assert.deepEqual(JSON.parse(options.body).avatars, [peerPhoto.avatarId])
+    return exchangeWith(removed ? pairedSession.partner : { ...pairedSession.partner, avatarId: peerPhoto.avatarId })
+  })
+  await sync(p)
+  assert.equal(p.view.session.partner.avatar, peerPhoto.avatar)
+  const saving = p.setName('New')
+  removed = true
+  await sync(p)
+  assert.equal(p.view.session.partner.avatarId, undefined)
+  rename.resolve(Response.json({ ...initial, account: { ...initial.account, displayName: 'New' } }))
+  await saving
+  assert.equal(p.view.session.account.displayName, 'New')
+  assert.equal(p.view.session.partner.avatar, undefined)
+  assert.equal((await client(db)).view.session.partner.avatarId, undefined)
+})
+// auto=false leaves the tabs sharing only IndexedDB, without BroadcastChannel.
+async function profileTabs(t, session = pairedSession) {
+  const db = key('device')
+  const a = await client(db)
+  await a.useSession(session)
+  const b = await client(db)
+  const responses = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (!responses.length) throw Error('offline')
+    const response = responses.shift()
+    const profile = await (typeof response === 'function' ? response(url, JSON.parse(options.body)) : response)
+    return Response.json({
+      changes: [], cursor: 1, results: [], reset: false, time: Date.now(), waitMs: 0,
+      ...profile,
+    })
+  })
+  return { a, b, responses, reopen: () => client(db) }
+}
+const bothPhotos = {
+  ...pairedSession,
+  account: { ...pairedSession.account, avatarId: 'photo-me', avatar: 'data:image/webp;base64,Ag==' },
+  partner: peerPhoto,
+}
+test('a deletion seen only as a newer empty snapshot defeats an older photo offline', { timeout: 3000 }, async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t, { ...pairedSession, profileRev: 1 })
+  const old = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  responses.push((url, body) => {
+    started.resolve({ url, body })
+    return old.promise
+  }, { ...pairedSession, profileRev: 3 })
+  const pending = a.sync(true)
+  const { url, body } = await started.promise
+  assert.match(url, /\/changes$/)
+  assert.equal(body.profileRev, 1)
+  assert.deepEqual(body.avatars, [])
+  await sync(b)
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false }))
+  old.resolve({ ...pairedSession, partner: peerPhoto, profileRev: 2 })
+  await pending
+  for (const tab of [a, b, await reopen()]) {
+    assert.equal(tab.view.session.partner.avatar, undefined)
+    assert.equal(tab.view.session.profileRev, 3)
+  }
+})
+test('a newer rename receipt supersedes an intervening poll and confirms partner deletion offline', { timeout: 3000 }, async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t, { ...pairedSession, profileRev: 1 })
+  const poll = Promise.withResolvers()
+  const rename = Promise.withResolvers()
+  const polling = Promise.withResolvers()
+  const renaming = Promise.withResolvers()
+  responses.push((url) => {
+    polling.resolve(url)
+    return poll.promise
+  }, (url, body) => {
+    renaming.resolve({ url, body })
+    return rename.promise
+  })
+  const pending = a.sync(true)
+  assert.match(await polling.promise, /\/changes$/)
+  const saving = b.setName('C')
+  const { url, body } = await renaming.promise
+  assert.match(url, /\/auth\/name$/)
+  assert.deepEqual(body, { name: 'C' })
+  poll.resolve({ ...pairedSession, account: { ...pairedSession.account, displayName: 'B' },
+    partner: peerPhoto, profileRev: 2 })
+  await pending
+  assert.equal(a.view.session.account.displayName, 'B')
+  assert.equal(a.view.session.partner.avatarId, peerPhoto.avatarId)
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false }))
+  rename.resolve({ ...pairedSession, account: { ...pairedSession.account, displayName: 'C' }, profileRev: 3 })
+  await saving
+  await a.sync()
+  for (const tab of [a, b, await reopen()]) {
+    assert.equal(tab.view.session.account.displayName, 'C')
+    assert.equal(tab.view.session.partner.avatarId, undefined)
+    assert.equal(tab.view.session.profileRev, 3)
+  }
+})
+test('an obsolete or unversioned edit must not report success over a newer server snapshot', async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t, { ...pairedSession, profileRev: 1 })
+  const late = Promise.withResolvers()
+  responses.push(late.promise, { ...pairedSession, profileRev: 3 }, bothPhotos)
+  const saving = a.setName('B')
+  await sync(b)
+  late.resolve({ ...pairedSession, account: { ...pairedSession.account, displayName: 'B' }, profileRev: 2 })
+  await assert.rejects(saving, /profile_changed/)
+  await assert.rejects(a.setAvatar('jpeg', ''), /avatar_changed/)
+  assert.equal(a.view.session.account.displayName, 'Me')
+  assert.equal((await reopen()).view.session.account.avatar, undefined)
+})
+test('a rename superseded before local publication reports the conflict', { timeout: 3000 }, async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t, { ...pairedSession, profileRev: 1 })
+  const committed = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const write = a.vault.write.bind(a.vault)
+  t.mock.method(a.vault, 'write', async (...args) => {
+    const result = await write(...args)
+    committed.resolve()
+    await release.promise
+    return result
+  })
+  const named = (displayName, profileRev) => ({
+    ...pairedSession, account: { ...pairedSession.account, displayName }, profileRev,
+  })
+  responses.push(named('B', 2), named('C', 3))
+  const saving = a.setName('B')
+  await committed.promise
+  await sync(b)
+  release.resolve()
+  await assert.rejects(saving, /profile_changed/)
+  assert.equal(a.view.session.account.displayName, 'C')
+  assert.equal((await reopen()).view.session.account.displayName, 'C')
+})
+test('an offline tab refreshes fields from a 1.1.1 session broadcast even without a new revision', { timeout: 3000 }, async (t) => {
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false }))
+  for (const [profileRev, updatedRev] of [[undefined, undefined], [7, 7], [7, 8]]) {
+    const db = key('device')
+    const p = new Planner(db)
+    t.after(() => p.channel.close())
+    p.auto = false
+    await p.useSession({ ...bothPhotos, profileRev })
+    const old = await client(db)
+    const channel = new BroadcastChannel(db)
+    t.after(() => channel.close())
+    const received = Promise.withResolvers()
+    const unsubscribe = p.subscribe(() => received.resolve())
+    // v1.1.1 spreads the avatar receipt over its session, then broadcasts.
+    await old.vault.update('session', () => ({
+      ...old.view.session,
+      account: { ...pairedSession.account, displayName: 'Old tab' },
+      ...(updatedRev === undefined ? {} : { profileRev: updatedRev }),
+    }))
+    channel.postMessage('session')
+    await received.promise
+    unsubscribe()
+    assert.equal(p.view.session.account.avatarId, undefined)
+    assert.equal(p.view.session.account.avatar, undefined)
+    assert.equal(p.view.session.partner.avatar, peerPhoto.avatar)
+    assert.equal(p.view.session.account.displayName, 'Old tab')
+    assert.equal(p.view.session.profileRev, updatedRev)
+    assert.equal((await client(db)).view.session.account.avatar, undefined)
+  }
+})
+test('a legacy tab writing a lower profile revision cannot undo deletion or unlink', async (t) => {
+  const solo = { ...pairedSession, partner: null, pairId: 'solo', profileRev: 4 }
+  const { a, b, reopen } = await profileTabs(t, solo)
+  await b.useSession({ ...bothPhotos, profileRev: 2 })
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false }))
+  await a.sync()
+  assert.deepEqual(a.view.session, solo)
+  assert.deepEqual((await reopen()).view.session, solo)
+})
+test('a cached photo is resolved against the request even if another tab changed the cache', async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t, { ...bothPhotos, profileRev: 1 })
+  const late = Promise.withResolvers()
+  responses.push(late.promise, { ...bothPhotos, partner: { ...peerPhoto, displayName: 'Other' }, profileRev: 2 })
+  const pending = a.sync(true)
+  await sync(b)
+  late.resolve({
+    ...pairedSession, profileRev: 3,
+    account: { ...pairedSession.account, avatarId: bothPhotos.account.avatarId },
+    partner: { ...pairedSession.partner, avatarId: peerPhoto.avatarId, displayName: 'Newest' },
+  })
+  await pending
+  const { session } = (await reopen()).view
+  assert.equal(session.account.avatar, bothPhotos.account.avatar)
+  assert.equal(session.partner.avatar, peerPhoto.avatar)
+  assert.equal(session.partner.displayName, 'Newest')
+})
+for (const source of ['poll', 'upload']) {
+  test('empty → photo → empty survives a late ' + source + ' and offline restart', async (t) => {
+    const { a, b, responses, reopen } = await profileTabs(t)
+    const late = Promise.withResolvers()
+    responses.push(late.promise, bothPhotos, pairedSession)
+    const pending = source === 'poll' ? a.sync(true) : a.setAvatar('jpeg', '')
+    await sync(b)
+    assert.equal(b.view.session.partner.avatarId, peerPhoto.avatarId)
+    await sync(b)
+    late.resolve(bothPhotos)
+    if (source === 'upload') await assert.rejects(pending, /avatar_changed/)
+    else await pending
+    for (const tab of [a, b, await reopen()]) {
+      await tab.sync()
+      assert.equal(tab.view.status, 'offline')
+      assert.equal(tab.view.session.partner.avatar, undefined)
+      assert.equal(tab.view.session.account.avatarId, undefined)
+    }
+  })
+}
+test('a late poll keeps a concurrent rename but applies a new partner photo', async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t)
+  const late = Promise.withResolvers()
+  responses.push(late.promise, { ...pairedSession, account: { ...pairedSession.account, displayName: 'New' } })
+  const pending = a.sync(true)
+  await b.setName('New')
+  late.resolve({ ...pairedSession, partner: peerPhoto })
+  await pending
+  for (const tab of [a, await reopen()]) {
+    assert.equal(tab.view.session.account.displayName, 'New')
+    assert.equal(tab.view.session.partner.avatar, peerPhoto.avatar)
+  }
+})
+test('explicit removal wins even if the upload was never observed locally', async (t) => {
+  const { a, b, responses, reopen } = await profileTabs(t)
+  const late = Promise.withResolvers()
+  responses.push(late.promise, pairedSession)
+  const pending = a.setAvatar('jpeg', '')
+  await b.setAvatar(null, bothPhotos.account.avatarId)
+  late.resolve({ ...pairedSession, account: bothPhotos.account })
+  await assert.rejects(pending, /avatar_changed/)
+  assert.equal(a.view.session.account.avatarId, undefined)
+  assert.equal((await reopen()).view.session.account.avatar, undefined)
+})
+test('an unchanged tab still repairs a stale persisted snapshot', async (t) => {
+  const { a, responses, reopen } = await profileTabs(t)
+  await a.vault.update('session', () => bothPhotos)
+  responses.push(pairedSession)
+  await sync(a)
+  const saved = (await reopen()).view.session
+  assert.equal(saved.account.avatar, undefined)
+  assert.equal(saved.partner.avatarId, undefined)
+})
+test('offline tabs pick up local deletions and unlink without BroadcastChannel', async (t) => {
+  const { a, b, responses } = await profileTabs(t, bothPhotos)
+  responses.push(pairedSession, { ...pairedSession, pairId: 'solo', partner: null })
+  await b.setAvatar(null, bothPhotos.account.avatarId)
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false }))
+  await a.sync()
+  assert.equal(a.view.status, 'offline')
+  assert.equal(a.view.session.partner.avatar, undefined)
+  assert.equal(a.view.session.account.avatar, undefined)
+  await b.changePair()
+  await a.sync()
+  assert.equal(a.view.session.partner, null)
+  assert.equal(a.view.session.pairId, 'solo')
+})
+test('a rename response can confirm both photos removed before going offline', async (t) => {
+  const { a, responses, reopen } = await profileTabs(t, bothPhotos)
+  responses.push({ ...pairedSession, account: { ...pairedSession.account, displayName: 'New' } })
+  await a.setName('New')
+  await a.sync()
+  assert.equal(a.view.status, 'offline')
+  for (const tab of [a, await reopen()]) {
+    assert.equal(tab.view.session.account.avatar, undefined)
+    assert.equal(tab.view.session.partner.avatarId, undefined)
+  }
+})
+for (const source of ['rename', 'leave']) {
+  test('unlink via ' + source + ' survives an old poll without BroadcastChannel', async (t) => {
+    const initial = { ...bothPhotos, profileRev: 2 }
+    const { a, b, responses, reopen } = await profileTabs(t, initial)
+    const former = { owner: 'peer', id: 'shared', rev: 1, value: plan }
+    responses.push({ ...initial, changes: [former] })
+    await sync(b)
+    const late = Promise.withResolvers()
+    responses.push(late.promise, { ...pairedSession, pairId: 'solo', partner: null, profileRev: 3 })
+    const pending = a.sync(true)
+    if (source === 'leave') await b.changePair()
+    else await b.setName('Me')
+    assert.equal(b.view.session.partner, null)
+    assert.equal(get(b, 'shared'), undefined)
+    late.resolve({ ...initial, cursor: 2, changes: [{ ...former, rev: 2 }] })
+    await pending
+    for (const tab of [a, b, await reopen()]) {
+      await tab.sync()
+      assert.equal(tab.view.status, 'offline')
+      assert.equal(tab.view.session.pairId, 'solo')
+      assert.equal(tab.view.session.partner, null)
+      assert.equal(tab.view.data.partner, '')
+      assert.equal(get(tab, 'shared'), undefined)
+    }
+  })
+}
 test('a hidden tray stays online, a hidden browser does not, and pokes wait for a visible window', async () => {
   const a = await client(),
     b = await client()
@@ -1134,7 +1477,7 @@ test('one-shot geolocation minimizes precision and handles denial or timeout wit
 async function simulatedClock(t) {
   const planner = await client()
   const session = { account: { id: user }, partner: null, pairId: 'test', sessionToken: 'test' }
-  await planner.mount(session)
+  await planner.useSession(session)
   let local = at('06:43')
   let response
   t.mock.method(Date, 'now', () => local)

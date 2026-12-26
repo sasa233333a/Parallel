@@ -1,4 +1,4 @@
-import type { SunPlace, Theme } from './solar.ts'
+import type { Prefs } from './viewPrefs.ts'
 import { useMemo } from 'react'
 import { daily } from './model.ts'
 import { createContext, useContext } from 'react'
@@ -34,16 +34,6 @@ export type Panel =
 
 import type { Period } from './calendar.ts'
 import { calendarData, periodStart } from './calendar.ts'
-export type Prefs = {
-  period: Period
-  theme: Theme
-  sunPlace?: SunPlace
-  height: 60 | 80 | 108
-  plans: boolean
-  wake: number
-  sleep: number
-  single: boolean
-}
 export type Workspace = {
   planner: Planner
   view: View

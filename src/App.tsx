@@ -36,7 +36,7 @@ import {
 import type { Entry, TimerSource, Value } from './model.ts'
 import { Planner, edit, errorMessage, presenceLifetime, viewRows } from './sync.ts'
 import { Context, useDesk, useCalendar } from './workspace.ts'
-import type { Panel, Prefs, Workspace } from './workspace.ts'
+import type { Panel, Workspace } from './workspace.ts'
 import { Month, Review, Status, Tasks, TimerControls, WeekStrip } from './Panels.tsx'
 import { TimerLink } from './TimerLink.tsx'
 import { Timeline } from './Timeline.tsx'
@@ -54,33 +54,12 @@ import type { Focus } from './navigation.ts'
 import type { Period } from './calendar.ts'
 import { CalendarSettings } from './CalendarSettings.tsx'
 import { bindAppearance } from './theme.ts'
-import { readAppearance } from './solar.ts'
+import { useViewPrefs } from './viewPrefs.ts'
 import './App.css'
 import './Calendar.css'
 
 const planner = new Planner()
 const boot = planner.init()
-const defaults: Prefs = {
-  period: 'day',
-  theme: 'auto',
-  height: 80,
-  plans: true,
-  wake: 7,
-  sleep: 23,
-  single: false,
-}
-const readPrefs = (): Prefs => {
-  try {
-    const value = { ...defaults, ...JSON.parse(localStorage.getItem('duallog-view-2') || '{}') }
-    return {
-      ...value,
-      period: periodsList.includes(value.period) ? value.period : 'day',
-      ...readAppearance(value.theme, value.sunPlace),
-    }
-  } catch {
-    return defaults
-  }
-}
 // A breakpoint is an external browser value. Read the current layout during render,
 // including when the page is resumed or rotated in the middle of a transition.
 const watchLayout = (refresh: () => void) => {
@@ -150,7 +129,7 @@ function App() {
   const preferred = useRef<number | null>(null)
   const mode = useSyncExternalStore(watchLayout, layout)
   const [compactTab, setTab] = useState('day')
-  const [prefs, setPrefs] = useState(readPrefs)
+  const { prefs, settings } = useViewPrefs()
   useLayoutEffect(() => bindAppearance(prefs.theme, prefs.sunPlace), [prefs.theme, prefs.sunPlace])
   const [overlay, setPanel] = useState<{ owner: string; data: Panel } | null>(null)
   const panel =
@@ -222,11 +201,6 @@ function App() {
     },
     [pickDay],
   )
-  const settings = useCallback(
-    (changes: Partial<Prefs>) => setPrefs((p) => ({ ...p, ...changes })),
-    [],
-  )
-
   const zoom = useCallback(
     (period: Period, d: string) => {
       settings({ period })
@@ -350,13 +324,6 @@ function App() {
     tick()
     return () => clearTimeout(id)
   }, [day, goto, entries, view.lastSync, view.serverTime, view.session?.partner])
-  useEffect(() => {
-    try {
-      localStorage.setItem('duallog-view-2', JSON.stringify(prefs))
-    } catch {
-      /* use this view only */
-    }
-  }, [prefs])
   useEffect(() => {
     if (!toast || updates?.restarting) return
     const id = setTimeout(() => show(null), toast.release ? 9000 : toast.undo ? 5800 : 2500)

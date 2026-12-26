@@ -19,7 +19,7 @@ HOST = os.environ.get("PARALLEL_BIND", "127.0.0.1")
 PORT = int(os.environ.get("PARALLEL_PORT", "8127"))
 DATA_ROOT = Path(os.environ.get("PARALLEL_DATA", Path.home() / ".parallel" / "data")).expanduser()
 STATIC_ROOT = Path(os.environ.get("PARALLEL_WEB", Path(__file__).resolve().parent.parent / "dist"))
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 RATE_LOCK = threading.Lock()
 ATTEMPTS = collections.defaultdict(collections.deque)
 
@@ -146,9 +146,14 @@ class SyncHandler(BaseHTTPRequestHandler):
                 if polling:
                     head = store.one(db, "SELECT coalesce(max(rev),0) n FROM history")["n"]
                     left = store.presence_left(other)
+                    partner = other["id"] if other else ""
+                    # Profile changes do not advance the calendar cursor. Older
+                    # clients send just the set of cached photo IDs (or neither).
                     if (body.get("cursor") == head
-                            and body.get("partner") == (other["id"] if other else "")
-                            and body.get("partnerOnline", bool(left)) == bool(left)):
+                            and body.get("partner") == partner
+                            and body.get("partnerOnline", bool(left)) == bool(left)
+                            and body.get("profileRev", actor["profile_rev"]) == actor["profile_rev"]
+                            and store.avatars_current(db, actor["id"], partner, body)):
                         delay = min(17, left / 1000) if left else 17
             if arrived and other:
                 self._wake()

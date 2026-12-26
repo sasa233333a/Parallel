@@ -35,7 +35,7 @@
   min-height: var(--row-height);
   padding: 6px var(--row-padding);
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 450;
   line-height: 1.4;
   white-space: nowrap;
@@ -82,7 +82,110 @@
 .sun-location small {
   margin-left: auto;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-footnote);
+}
+.text-size {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-block: 12px 8px;
+}
+.text-size-heading,
+.text-size-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.text-size-heading span {
+  color: var(--secondary);
+  font-weight: 400;
+}
+.text-size-control {
+  gap: 12px;
+  color: var(--ink2);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.text-size-control > span:last-child {
+  font-size: var(--text-title-lg);
+}
+.text-size-slider {
+  --thumb: 26px;
+  --thumb-shadow: 0 0 0 0.5px #0002, 0 2px 5px #0002;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.text-size-track {
+  position: absolute;
+  inset: 0 calc(var(--thumb) / 2);
+  margin: auto;
+  height: 4px;
+  border-radius: var(--pill);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: color-mix(in srgb, var(--secondary) 30%, var(--setting-card));
+  pointer-events: none;
+}
+.text-size-track i {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+}
+.text-size-track span {
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  margin-inline: -4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--secondary) 60%, var(--setting-card));
+}
+.text-size-track .filled {
+  background: var(--blue);
+}
+.text-size-slider input {
+  position: relative;
+  z-index: 2;
+  appearance: none;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.text-size-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--thumb-shadow);
+}
+.text-size-slider input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--thumb-shadow);
+}
+.text-size-slider input:is(:hover, :active) {
+  --thumb-shadow: 0 0 0 0.5px #0002, 0 2px 7px #0003;
+}
+.text-size-slider input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+}
+@media (forced-colors: active) {
+  .text-size-track {
+    display: none;
+  }
+  .text-size-slider input {
+    appearance: auto;
+  }
 }
 @media (hover: hover) {
   button.setting-row:hover,
@@ -96,7 +199,7 @@
     --setting-height: 44px;
   }
   .setting-row {
-    font-size: 16px;
+    font-size: var(--text-title);
   }
   .setting-row .segments button {
     min-height: 38px;
@@ -120,6 +223,9 @@
   .setting-group:first-child {
     grid-row: span 2;
   }
+  .setting-group.appearance {
+    grid-auto-rows: auto;
+  }
 }
 @media (min-width: 660px) and (max-height: 360px) {
   .calendar-settings {
@@ -136,12 +242,12 @@
     --setting-width: 66%;
   }
   .setting-row {
-    font-size: 15px;
+    font-size: var(--text-callout);
   }
   .setting-row .segments button {
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
   .sun-location small {
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
 }

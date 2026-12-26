@@ -71,6 +71,7 @@ export type Block = {
 }
 export type Person = { id: string; displayName: string; avatarId?: string; avatar?: string }
 export type Profile = {
+  profileRev?: number
   account: Person & { email: string }
   pairId: string
   partner: (Person & { online: boolean }) | null

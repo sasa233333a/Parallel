@@ -72,7 +72,7 @@
   gap: 12px;
 }
 .brand {
-  font-size: 19px;
+  font-size: var(--text-heading-lg);
   font-weight: 650;
   gap: 10px;
   letter-spacing: -0.03em;
@@ -91,7 +91,7 @@
   padding: 0 1px 9px 5px;
 }
 .month strong {
-  font-size: 15px;
+  font-size: var(--text-callout);
   letter-spacing: -0.025em;
 }
 .month .icon {
@@ -116,7 +116,7 @@
 }
 .month-grid > small,
 .week-strip small {
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
   color: var(--secondary);
   line-height: 20px;
 }
@@ -128,7 +128,7 @@
   min-height: 29px;
   font-family: inherit;
   font-weight: 480;
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .cal-date span {
   height: 28px;
@@ -169,7 +169,7 @@
   height: 44px;
 }
 .sheet .month .cal-date {
-  font-size: 15px;
+  font-size: var(--text-callout);
   min-height: 44px;
 }
 .sheet .cal-date span {
@@ -184,7 +184,7 @@
   margin-bottom: 10px;
 }
 .panel-title h2 small {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-weight: 500;
   margin-left: 3px;
   color: var(--secondary);
@@ -202,7 +202,7 @@
 .task-placeholder {
   color: var(--secondary);
   width: 100%;
-  font-size: 13px;
+  font-size: var(--text-footnote);
   justify-content: flex-start;
   gap: 10px;
   padding: 9px 5px;
@@ -248,7 +248,7 @@
   background: var(--page);
   color: var(--ink);
   box-shadow: 0 4px 18px #0002;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .task-preview strong {
   white-space: nowrap;
@@ -257,7 +257,7 @@
 }
 .task-preview span {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 .task-check {
@@ -290,7 +290,7 @@
 .task-content strong {
   font-weight: 500;
   max-width: 100%;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: left;
   line-height: 1.4;
 }
@@ -357,14 +357,14 @@
   margin-left: auto;
 }
 .date-button {
-  font-size: 22px;
+  font-size: var(--text-title-lg);
   font-weight: 650;
   letter-spacing: -0.035em;
   gap: 8px;
   min-height: 42px;
 }
 .date-button small {
-  font-size: 16px;
+  font-size: var(--text-title);
   color: var(--secondary);
   font-weight: 500;
   letter-spacing: 0;
@@ -395,7 +395,7 @@
 }
 .date-controls .today {
   width: 52px;
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-weight: 550;
 }
 .tools .icon {
@@ -416,7 +416,7 @@
   background: color-mix(in srgb, var(--danger) 7%, var(--page));
   border-radius: 0;
   min-height: 38px;
-  font-size: 13px;
+  font-size: var(--text-footnote);
   white-space: normal;
   padding: 6px;
 }
@@ -469,7 +469,7 @@
 .axis-label {
   display: grid;
   place-content: center;
-  font-size: 10px;
+  font-size: var(--text-micro);
   color: var(--secondary);
   letter-spacing: -0.01em;
 }
@@ -509,7 +509,7 @@
   flex: none;
 }
 .person .name-stack strong {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .person .name-stack {
   flex: 1;
@@ -522,7 +522,7 @@
 }
 .person-name .presence {
   flex: none;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--secondary);
 }
 @container identity (width < 94px) {
@@ -530,7 +530,7 @@
     display: none;
   }
   .person-name .presence {
-    font-size: 11px;
+    font-size: var(--text-caption-sm);
   }
 }
 @container identity (width < 57px) {
@@ -538,7 +538,7 @@
     display: none;
   }
   .name-stack small.presence {
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
 }
 .person .text-button b {
@@ -546,7 +546,7 @@
   place-items: center;
   min-width: 18px;
   height: 18px;
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
   color: #fff;
   background: var(--action);
   border-radius: var(--pill);
@@ -581,7 +581,7 @@
 .hour-axis > span,
 .end-day {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   letter-spacing: -0.015em;
   text-align: center;
   line-height: 1.2;
@@ -652,7 +652,7 @@
   transform: translate(-50%, -50%);
   background: var(--today-fill);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
   font-weight: 650;
   border-radius: var(--pill);
   display: flex;
@@ -705,7 +705,7 @@
   align-items: stretch;
   justify-content: flex-start;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-footnote);
   padding: 6px 5px 3px 14px;
   border: 1px solid var(--border);
   background: var(--rail);
@@ -716,6 +716,13 @@
 .bundle.short {
   padding-block: 0;
   justify-content: center;
+}
+:root:is([data-text-size='large'], [data-text-size='extra-large']) .bundle {
+  padding-block: 2px;
+  line-height: 1.15;
+  small {
+    line-height: 1.2;
+  }
 }
 .bundle > span {
   display: flex;
@@ -732,10 +739,10 @@
   min-width: 0;
 }
 .bundle small {
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
 }
 .bundle b {
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
   color: var(--blue);
   margin-left: auto;
 }
@@ -820,12 +827,12 @@
 .plan-tail small {
   margin-top: auto;
   text-align: right;
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   line-height: 21px;
 }
 .week-event.plan-tail small {
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
 }
 .time-block.live-timer .recording {
   width: 7px;
@@ -847,6 +854,45 @@
 }
 .time-block.fitted .card-detail {
   line-height: 15px;
+}
+:root:is([data-text-size='large'], [data-text-size='extra-large']) {
+  .time-block.short {
+    container-type: size;
+    /* The minimum card has 18px inside its border and padding. */
+    @container (height <= 22px) {
+      .card-heading,
+      .card-heading small {
+        line-height: 18px;
+      }
+      .card-heading strong {
+        font-size: min(var(--card-title), 16px);
+      }
+      .handle::after {
+        display: none;
+      }
+    }
+  }
+  .time-block:not(.short, .fitted, .plan-tail) {
+    padding-block: 4px;
+    gap: 2px;
+  }
+  /* Leave space below the touch resize hint without growing the time slot. */
+  .phone .time-block:not(.short, .fitted, .plan-tail) {
+    padding-top: 8px;
+    .card-heading,
+    .card-detail {
+      line-height: 1.2;
+    }
+  }
+  .phone .time-block:is(.short, .fitted) .handle::after {
+    display: none;
+  }
+  .time-block.fitted .card-heading {
+    line-height: 20px;
+  }
+  .time-block.fitted .card-detail {
+    line-height: 17px;
+  }
 }
 .time-block :is(.card-heading, .card-detail) {
   flex: none;
@@ -877,12 +923,13 @@
   height: 14px;
 }
 .card-heading strong {
-  font-size: 14px;
+  --card-title: var(--text-body);
+  font-size: var(--card-title);
   letter-spacing: -0.01em;
 }
 .card-heading small,
 .card-detail {
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.3;
   color: inherit;
 }
@@ -962,7 +1009,7 @@
   background: color-mix(in srgb, var(--touch) 89%, transparent);
   backdrop-filter: blur(6px);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-weight: 600;
 }
 .ghost[data-mode='start'] {
@@ -988,10 +1035,10 @@
     display: inline;
   }
   .card-heading strong {
-    font-size: 13px;
+    --card-title: var(--text-footnote);
   }
   .card-detail {
-    font-size: 11px;
+    font-size: var(--text-caption-sm);
   }
 }
 @container (max-width:98px) {
@@ -1038,7 +1085,7 @@
   min-height: 36px;
   gap: 5px;
   color: var(--blue);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.4;
   font-weight: 500;
 }
@@ -1064,7 +1111,7 @@
 }
 .timer-paused {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .timer-title .recording {
   margin-right: 2px;
@@ -1121,7 +1168,7 @@
 }
 .timer-options p,
 .timer-current {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   color: var(--secondary);
 }
 .timer-options p {
@@ -1146,7 +1193,7 @@
 }
 .counter {
   font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable', 'Segoe UI', sans-serif;
-  font-size: clamp(34px, 2.65vw, 42px);
+  font-size: calc(clamp(34px, 2.65vw, 42px) * var(--text-scale));
   letter-spacing: -0.045em;
   font-weight: 520;
   line-height: 1.36;
@@ -1180,7 +1227,7 @@
   color: var(--danger);
 }
 .right .counter {
-  font-size: clamp(29px, 2.24vw, 37px);
+  font-size: calc(clamp(29px, 2.24vw, 37px) * var(--text-scale));
 }
 .review-scroll,
 .page-content {
@@ -1215,12 +1262,12 @@
   align-items: center;
   gap: 10px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-weight: 450;
 }
 .record-total strong {
   color: var(--ink);
-  font-size: 18px;
+  font-size: var(--text-heading);
   line-height: 1.35;
   letter-spacing: -0.02em;
   font-weight: 600;
@@ -1250,7 +1297,7 @@
   gap: 6px;
   color: var(--ink2);
   line-height: 1.3;
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .cat-row > span:first-child {
   display: flex;
@@ -1271,11 +1318,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 .journal textarea {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
   padding: 12px;
   min-height: 84px;
@@ -1298,7 +1345,7 @@
   font-size: 0;
 }
 .page-content .tasks .panel-title h2 small {
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .page-content .tasks .panel-title h2 small:after {
   content: ' 项';
@@ -1309,7 +1356,7 @@
   height: 38px;
 }
 .page-content .task-content strong {
-  font-size: 16px;
+  font-size: var(--text-title);
 }
 .page-content .task-row {
   gap: 8px;
@@ -1326,14 +1373,14 @@
 }
 .page-content .cat-row,
 .page-content .record-total {
-  font-size: 15px;
+  font-size: var(--text-callout);
   min-height: 28px;
 }
 .page-content .journal textarea {
-  font-size: 16px;
+  font-size: var(--text-title);
 }
 .page-content .record-total strong {
-  font-size: 22px;
+  font-size: var(--text-title-lg);
 }
 .week-strip {
   flex: none;
@@ -1343,12 +1390,12 @@
   touch-action: pan-y pinch-zoom;
 }
 .week-strip .cal-date {
-  font-size: 15px;
+  font-size: var(--text-callout);
   min-height: 48px;
   gap: 0;
 }
 .week-strip .cal-date small {
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 18px;
 }
 .week-strip .cal-date span {
@@ -1386,7 +1433,7 @@
   gap: 3px;
   min-height: 52px;
   min-width: 44px;
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
 }
 .tabs button[aria-current='page'] {
   color: var(--blue);
@@ -1435,8 +1482,8 @@
   gap: 12px;
 }
 .bottom .ongoing .timer-copy {
-  width: clamp(84px, 23vw, 142px);
-  height: 44px;
+  width: clamp(max(84px, 72px * var(--text-scale)), 23vw, 142px);
+  height: max(44px, 17px + 1.32 * var(--text-title-sm));
   display: flex;
   align-items: flex-end;
 }
@@ -1450,7 +1497,7 @@
   gap: 2px;
   padding-top: 1px;
   align-items: flex-start;
-  font-size: 11px;
+  font-size: var(--text-caption-sm);
   line-height: 16px;
 }
 .bottom .timer-paused {
@@ -1460,7 +1507,7 @@
   margin-top: 1px;
 }
 .bottom .counter {
-  font-size: 20px;
+  font-size: var(--text-title-sm);
   line-height: 1.32;
   font-weight: 570;
 }
@@ -1494,10 +1541,10 @@
     gap: 2px;
   }
   .bottom .ongoing .timer-copy {
-    width: 70px;
+    width: max(70px, calc(62px * var(--text-scale)));
   }
   .bottom .counter {
-    font-size: 17px;
+    font-size: var(--text-headline);
   }
 }
 .pad-rail {
@@ -1522,7 +1569,7 @@
 }
 .pad-rail .tabs button {
   min-height: 60px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .pad-rail .tabs button[aria-current='page'] {
   background: var(--touch);
@@ -1534,6 +1581,9 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
   width: calc(100% - 12px);
+}
+:root:is([data-text-size='large'], [data-text-size='extra-large']) .pad-rail .timer-panel.ongoing {
+  width: 100%;
 }
 .pad-rail .timer-buttons {
   flex-direction: column;
@@ -1562,7 +1612,7 @@
   color: var(--blue);
 }
 .pad-rail .counter {
-  font-size: 15px;
+  font-size: var(--text-callout);
   font-weight: 580;
   letter-spacing: -0.03em;
   color: var(--secondary);
@@ -1582,7 +1632,7 @@
   .pad-rail .tabs button {
     min-height: 44px;
     gap: 1px;
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
   .pad-rail .tabs button svg {
     width: 19px;
@@ -1593,7 +1643,7 @@
     gap: 2px;
   }
   .pad-rail .counter {
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
 }
 @media (height <= 350px) {
@@ -1604,7 +1654,7 @@
   }
 }
 .release-notes h3 {
-  font-size: 18px;
+  font-size: var(--text-heading);
 }
 .release-notes ul {
   margin: 0;
@@ -1635,7 +1685,7 @@
   padding: 6px 6px 6px 16px;
   box-shadow: var(--shadow);
   border-radius: calc(var(--rad) + 6px);
-  font-size: 13px;
+  font-size: var(--text-footnote);
   z-index: 20;
   animation: rise 0.2s var(--spring);
 }
@@ -1657,7 +1707,7 @@
   color: var(--ink);
   height: 28px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--text-footnote);
 }
 .update-row .restart-label {
   color: var(--blue);
@@ -1740,11 +1790,11 @@
     gap: 12px;
   }
   .date-button {
-    font-size: 20px;
+    font-size: var(--text-title-sm);
     gap: 6px;
   }
   .date-button small {
-    font-size: 15px;
+    font-size: var(--text-callout);
   }
   .tools {
     gap: 5px;
@@ -1754,10 +1804,10 @@
     padding-inline: 9px;
   }
   .right .counter {
-    font-size: 30px;
+    font-size: calc(30px * var(--text-scale));
   }
   .day-scroll.paired .axis-label {
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
 }
 @media (max-width: 899px) {
@@ -1767,7 +1817,7 @@
     gap: 10px;
   }
   .date-button {
-    font-size: 22px;
+    font-size: var(--text-title-lg);
   }
   .date-controls {
     padding: 0;
@@ -1776,7 +1826,7 @@
   .date-controls .today {
     width: 48px;
     height: 42px;
-    font-size: 15px;
+    font-size: var(--text-callout);
     color: var(--blue);
   }
   .tools .icon {
@@ -1804,10 +1854,10 @@
     display: none;
   }
   .person .text-button b {
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
   .timer-panel:not(.ongoing) .counter {
-    font-size: 22px;
+    font-size: var(--text-title-lg);
   }
 }
 @media (max-width: 659px) {
@@ -1816,15 +1866,15 @@
     gap: 5px;
   }
   .toolbar h1 {
-    font-size: 20px;
+    font-size: var(--text-title-sm);
   }
   .date-button {
     gap: 5px;
     min-width: 0;
-    font-size: 20px;
+    font-size: var(--text-title-sm);
   }
   .date-button small {
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .date-button svg {
     width: 13px;
@@ -1855,22 +1905,22 @@
   }
   .hour-axis > span,
   .end-day {
-    font-size: 11px;
+    font-size: var(--text-caption-sm);
   }
   .now-line span {
     width: 41px;
     height: 19px;
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
   .person {
     padding: 0 6px;
     gap: 4px;
   }
   .person .name-stack strong {
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .person .name-stack small {
-    font-size: 11px;
+    font-size: var(--text-caption-sm);
   }
   .person .avatar-button {
     width: 44px;
@@ -1879,7 +1929,7 @@
   .person .avatar {
     width: 29px;
     height: 29px;
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
   .person .avatar i {
     width: 10px;
@@ -1913,7 +1963,7 @@
     top: 0;
     height: 15px;
     min-width: 15px;
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
   .time-block {
     padding: 6px 7px;
@@ -1922,7 +1972,7 @@
     padding: 1px 5px;
   }
   .phone .toast {
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
 }
 @media (max-width: 389px) {
@@ -1934,7 +1984,7 @@
     gap: 2px;
   }
   .date-button {
-    font-size: 19px;
+    font-size: var(--text-heading-lg);
   }
   .date-button svg {
     width: 12px;
@@ -1956,7 +2006,7 @@
     width: 34px;
   }
   .date-button {
-    font-size: 17px;
+    font-size: var(--text-headline);
   }
   .tools .icon {
     width: 37px;
@@ -1979,7 +2029,7 @@
   .phone .tabs button {
     min-height: 44px;
     flex-direction: row;
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .phone .tabs button svg {
     width: 18px;
@@ -2025,7 +2075,7 @@
     --head: 44px;
   }
   .app.pad .track-head .name-stack small {
-    font-size: 11px;
+    font-size: var(--text-caption-sm);
   }
 }
 @media (height <= 500px) {
@@ -2041,7 +2091,7 @@
     gap: 2px;
   }
   .app.pad .person .text-button {
-    font-size: 13px;
+    font-size: var(--text-footnote);
   }
   .app.pad .person .text-button svg {
     width: 17px;
@@ -2070,11 +2120,11 @@
     --axis: 44px;
   }
   .app.pad .day-scroll.paired .axis-label {
-    font-size: 9px;
+    font-size: calc(9px * var(--text-scale));
   }
   .app.pad .now-line span {
     width: 40px;
-    font-size: 10px;
+    font-size: var(--text-micro);
   }
 }
 
@@ -2107,7 +2157,7 @@
 .server-origin strong {
   display: block;
   margin-top: 2px;
-  font-size: 15px;
+  font-size: var(--text-callout);
   font-weight: 600;
   unicode-bidi: isolate;
 }

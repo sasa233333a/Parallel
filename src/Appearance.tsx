@@ -7,6 +7,7 @@ import { useDesk } from './workspace.ts'
 import { citySearch, dailySun, locateSun } from './solar.ts'
 import type { SunPlace, Theme } from './solar.ts'
 import { requestPosition } from './theme.ts'
+import { textSizes } from './viewPrefs.ts'
 import './Appearance.css'
 
 function PlacePicker({ choose, close }: { choose: (place: SunPlace) => void; close: () => void }) {
@@ -113,6 +114,42 @@ function PlacePicker({ choose, close }: { choose: (place: SunPlace) => void; clo
   )
 }
 
+function TextSizeSlider() {
+  const { prefs, settings } = useDesk()
+  const index = textSizes.findIndex((size) => size.id === prefs.textSize)
+  const label = textSizes[index].label
+  return (
+    <div className="setting-row text-size">
+      <div className="text-size-heading">
+        文字大小
+        <span>{label}</span>
+      </div>
+      <div className="text-size-control">
+        <span aria-hidden>A</span>
+        <div className="text-size-slider">
+          <div className="text-size-track" aria-hidden>
+            <i style={{ width: (100 * index) / (textSizes.length - 1) + '%' }} />
+            {textSizes.map((size, i) => (
+              <span key={size.id} className={i <= index ? 'filled' : ''} />
+            ))}
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={textSizes.length - 1}
+            step={1}
+            aria-label="文字大小"
+            aria-valuetext={label}
+            value={index}
+            onChange={(e) => settings({ textSize: textSizes[e.currentTarget.valueAsNumber].id })}
+          />
+        </div>
+        <span aria-hidden>A</span>
+      </div>
+    </div>
+  )
+}
+
 export function Appearance() {
   const { prefs, settings, now } = useDesk()
   const [choosing, show] = useState(false)
@@ -161,6 +198,7 @@ export function Appearance() {
           <ChevronRight aria-hidden />
         </button>
       )}
+      <TextSizeSlider />
       {choosing &&
         createPortal(
           <PlacePicker

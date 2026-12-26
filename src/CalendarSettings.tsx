@@ -9,7 +9,7 @@ import { LabelSheet } from './Labels.tsx'
 import { pad } from './model.ts'
 import { Sheet } from './Sheet.tsx'
 import { useDesk } from './workspace.ts'
-import type { Prefs } from './workspace.ts'
+import type { Prefs } from './viewPrefs.ts'
 import './CalendarSettings.css'
 
 function Hours() {

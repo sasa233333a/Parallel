@@ -14,7 +14,7 @@ import {
   UserRoundPlus,
 } from 'lucide-react'
 import { clock, dateText, iso, LOCAL, ofKind, duration, elapsed, rangesOf } from './model.ts'
-import type { Profile, Row } from './model.ts'
+import type { Row } from './model.ts'
 import { errorMessage, messages, partnerPresence, presenceText, viewRows } from './sync.ts'
 import type { Store } from './sync.ts'
 import { download, useDesk } from './workspace.ts'
@@ -257,8 +257,7 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
                 onSubmit={(e) => {
                   e.preventDefault()
                   void run(async () => {
-                    const profile = await planner.api<Profile>('auth/name', { name })
-                    await planner.useSession({ ...session, ...profile })
+                    await planner.setName(name)
                     editName(false)
                   })
                 }}

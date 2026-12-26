@@ -9,7 +9,7 @@
 .sun-help,
 .geo-credit,
 .place-missing {
-  font-size: 13px;
+  font-size: var(--text-footnote);
   font-weight: 400;
   color: var(--secondary);
 }
@@ -65,7 +65,7 @@
   text-align: center;
 }
 .geo-credit {
-  font-size: 12px;
+  font-size: var(--text-caption);
   margin-top: 13px;
 }
 .geo-credit a {
