@@ -10,7 +10,7 @@ concurrency:
 jobs:
   apple:
     if: github.repository == 'sasa233333a/Parallel' && github.event.repository.private == false
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -26,6 +26,12 @@ jobs:
           npm ci --ignore-scripts --no-fund --no-audit
           npm run build:ios
           node --test tests/radius.test.mjs
+      - name: Build and exercise the Mac app twice
+        timeout-minutes: 6
+        run: python3 ios/Mac/build.py --test
+      - name: Record Mac results and tested package
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        run: python3 ios/ci/evidence.py .local/mac .local/mac/evidence
       - name: Build and run iPhone and iPad
         if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
         run: python3 ios/ci/accept.py --output "$RUNNER_TEMP/parallel-ios"

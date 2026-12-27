@@ -1,0 +1,198 @@
+"""Build Parallel for Apple Silicon. Optional tests use only disposable local data."""
+
+import argparse
+import json
+import platform
+import plistlib
+import shutil
+import struct
+import subprocess
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / ".local" / "mac"
+WEB = HERE.parent / "Native" / "Web"
+ICON = WEB.parent / "Assets.xcassets" / "AppIcon.appiconset" / "Icon.png"
+VERSION = "14.5"
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def make_icon(work, resources):
+    iconset = work / "Parallel.iconset"
+    iconset.mkdir()
+    for points in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            size = str(points * scale)
+            suffix = "" if scale == 1 else "@2x"
+            dest = iconset / f"icon_{points}x{points}{suffix}.png"
+            run("sips", "-s", "format", "png", "-z", size, size, ICON, "--out", dest)
+    run("iconutil", "--convert", "icns", iconset, "--output", resources / "Parallel.icns")
+
+
+def build(work):
+    contents = work / "Parallel.app" / "Contents"
+    binary = contents / "MacOS" / "Parallel"
+    resources = contents / "Resources"
+    binary.parent.mkdir(parents=True)
+    (resources / "Web").mkdir(parents=True)
+    index = (WEB / "index.html").read_text(encoding="utf-8")
+    if "connect-src 'none'" not in index or "default-src 'none'" not in index:
+        raise RuntimeError("Missing offline policy")
+    for name in ("index.html", "app.js", "app.css", "favicon.svg"):
+        shutil.copyfile(WEB / name, resources / "Web" / name)
+    shutil.copyfile(HERE / "acceptance.js", resources / "acceptance.js")
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        shutil.copyfile(ROOT / name, resources / name)
+    make_icon(work, resources)
+    info = {
+        "CFBundleName": "Parallel",
+        "CFBundleDisplayName": "Parallel",
+        "CFBundleIdentifier": "local.parallel.pilot.mac",
+        "CFBundleExecutable": "Parallel",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "1",
+        "CFBundleIconFile": "Parallel",
+        "CFBundleDevelopmentRegion": "zh-Hans",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "LSMinimumSystemVersion": VERSION,
+        "NSHighResolutionCapable": True,
+        "NSPrincipalClass": "NSApplication",
+        "NSSupportsAutomaticTermination": False,
+    }
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    run("plutil", "-lint", contents / "Info.plist")
+    # arm64's default linker seal needs neither an identity nor account access.
+    run("xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
+        "-target", f"arm64-apple-macos{VERSION}", "-O", "-module-name", "Parallel",
+        HERE / "main.swift", HERE / "Acceptance.swift", "-o", binary)
+    run("file", binary)
+    run("lipo", "-verify_arch", "arm64", binary)
+    return binary
+
+
+def dimensions(path):
+    with path.open("rb") as image:
+        head = image.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or len(head) != 24:
+        raise RuntimeError("Invalid screenshot")
+    return struct.unpack(">II", head[16:])
+
+
+def capture(state, directory, evidence):
+    theme = state["theme"]
+    web = directory / f"web-{theme}.png"
+    state["webPixels"] = dimensions(web)
+    if state["webPixels"][0] < 1140 or web.stat().st_size < 15000:
+        raise RuntimeError("WebKit screenshot is empty or too narrow")
+    shutil.copyfile(web, evidence / web.name)
+    # Capture only the NSWindow owned by this test process. A hosted session may
+    # deny access to WindowServer. Never fall back to capturing the whole desktop.
+    image = directory / f"window-{theme}.png"
+    window_id = state.pop("window")
+    if not isinstance(window_id, int) or window_id <= 0:
+        raise RuntimeError("Missing native window")
+    try:
+        subprocess.run(["/usr/sbin/screencapture", "-x", "-o", f"-l{window_id}", image],
+                       check=True, timeout=6)
+        width, height = dimensions(image)
+        if height <= state["contentHeight"] or width < state["contentWidth"] or image.stat().st_size < 15000:
+            raise ValueError("Window image is empty")
+        state["windowPixels"] = (width, height)
+        shutil.copyfile(image, evidence / image.name)
+    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as error:
+        state["windowPixels"] = None
+        print(f"NSWindow capture unavailable ({type(error).__name__}). WebKit content saved.")
+    finally:
+        (directory / f"{theme}.done").touch()
+
+
+def verify_data(directory, first):
+    rows = json.loads((directory / "calendar.json").read_text(encoding="utf-8"))["rows"]
+    values = [row["value"] for row in rows]
+    if not any(v["kind"] == "plan" and v["title"] == "周末阅读计划" for v in values):
+        raise RuntimeError("Revised plan not persisted")
+    if not any(v["kind"] == "journal" and v["note"] == "整理了阅读笔记，明天继续。" for v in values):
+        raise RuntimeError("Review not persisted")
+    timers = [v for v in values if v["kind"] == "timer"]
+    if first:
+        if len(timers) != 1 or timers[0]["since"] is not None or len(timers[0]["ranges"]) != 1:
+            raise RuntimeError("Pause not persisted")
+    elif timers or not any(v["kind"] == "log" and v["title"] == "整理阅读笔记" and
+                           len(v["ranges"]) == 2 for v in values):
+        raise RuntimeError("Completed timer not persisted")
+
+
+def exercise(binary, directory, run_id, first, evidence):
+    phase, theme = ("first", "light") if first else ("restart", "dark")
+    ready = directory / f"{theme}.ready"
+    with subprocess.Popen([binary, f"--check-{phase}", run_id]) as process:
+        try:
+            end = time.monotonic() + 75
+            while not ready.is_file():
+                if process.poll() is not None:
+                    raise RuntimeError(f"Calendar quit before {phase} checks ({process.returncode})")
+                if time.monotonic() > end:
+                    raise RuntimeError(f"Timed out during {phase} checks")
+                time.sleep(0.1)
+            state = json.loads(ready.read_text(encoding="utf-8"))
+            capture(state, directory, evidence)
+            if process.wait(timeout=12) != 0:
+                raise RuntimeError("Calendar did not exit cleanly")
+            verify_data(directory, first)
+            print(f"Passed Mac {phase}: {state}")
+            return state
+        finally:
+            if process.poll() is None:
+                process.kill()
+
+
+def test(binary, work):
+    evidence = work / "evidence"
+    evidence.mkdir()
+    run_id = str(uuid.uuid4()).upper()
+    directory = Path(tempfile.gettempdir()) / f"parallel-{run_id}"
+    directory.mkdir(mode=0o700)
+    try:
+        runs = [exercise(binary, directory, run_id, first, evidence) for first in (True, False)]
+        report = {
+            "arch": "arm64", "macOS": platform.mac_ver()[0], "minimumSystem": VERSION,
+            "source": "AppKit + WKWebView", "driver": "DOM actions and native window methods",
+            "offline": "Bundled file URL, content rules, connect-src none", "runs": runs,
+            "checks": ["resize", "window controls", "close and reopen", "advance day",
+                       "create and edit", "start and pause", "review", "cold restart",
+                       "restored plan, paused timer and review", "resume and save two ranges"],
+        }
+        (evidence / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    finally:
+        shutil.rmtree(directory)
+        shutil.copytree(evidence, OUT / "evidence", dirs_exist_ok=True)
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("--test", action="store_true", help="Launch twice with temporary example data")
+    options = args.parse_args()
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        raise SystemExit("Build on an Apple Silicon Mac with Xcode and npm run build:ios completed.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUT) as temporary:
+        work = Path(temporary)
+        binary = build(work)
+        if options.test:
+            test(binary, work)
+        archive = work / "Parallel-macOS-arm64.zip"
+        run("ditto", "-c", "-k", "--norsrc", "--keepParent", work / "Parallel.app", archive)
+        archive.replace(OUT / archive.name)
+        print(OUT / archive.name)
+
+
+if __name__ == "__main__":
+    main()
