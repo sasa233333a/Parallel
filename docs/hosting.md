@@ -50,6 +50,26 @@ Windows 客户端 1.1.0 起，打开头像 → **双人同步**，输入 HTTPS �
 PARALLEL_REGISTRATION=closed
 ```
 
+## 升级和恢复
+
+1. **停服并验证备份。** 等双方设备同步完成，关闭网页和客户端，按[各平台备份步骤](https://github.com/sasa233333a/Parallel#备份和更新)停服，将整个数据目录复制到新位置。默认目录是启动用户的 `~/.parallel/data`。Docker 在原项目目录运行 `docker compose stop`，再用 `docker compose cp parallel:/data ../parallel-backup` 复制。确认备份中有 `calendar.sqlite3`，用 SQLite 工具只读打开副本，执行 `PRAGMA integrity_check`，结果为 `ok` 再继续。
+2. **一起更新服务和网页。** 两者随同一个自托管包或镜像提供。首次启动新服务会自动建好表情回应所需的表。
+   - **Windows / Linux** · 将新版自托管包解压到新文件夹，重建虚拟环境并安装依赖。用原系统用户、数据目录、端口和注册设置运行新版 `start.py`。原来用相对路径指定 `--data` 的，改用原目录的绝对路径。systemd 用户更新 `WorkingDirectory` 和 `ExecStart`，执行 `systemctl --user daemon-reload` 和 `systemctl --user restart parallel-calendar`。
+   - **Docker** · 在原项目目录更新源码，保留项目名、`.env` 和 `calendar:/data` 卷。运行 `docker compose up -d --build`，用 `docker compose ps` 确认服务为 `healthy`。
+3. **先检查服务，再用网页。** 在服务器上访问 `http://127.0.0.1:8127/api/health`（按实际端口调整），确认 `ok` 为 `true`、`version` 为目标版本。双方再重新打开站点，用原账号核对日程、计时片段和配对。
+
+旧客户端接新服务仍可同步日程，新客户端接旧服务会隐藏回应入口。回应仅在当前配对中共享，个人导出文件不含回应。新服务会在删除日程、隐藏记录或解除配对时清除相关回应。
+
+### 只退回网页或客户端
+
+**保留新服务和当前数据。** 不要让旧服务写入升级后的数据库。旧服务不会清理相关回应，删除后撤销、隐藏后重新公开时，原来的表情可能再次出现。
+
+- **Windows / Linux** · 停服，把新版目录中的 `dist` 改名留存。从上一版自托管包复制整个 `dist` 到新版目录，再运行新版 `start.py`。直接运行 `server/duallog_sync_server.py` 时，也可以将 `PARALLEL_WEB` 指向旧版 `dist` 的绝对路径。
+- **Docker** · 把上一版自托管包的 `dist` 复制为 `compose.yaml` 旁的 `previous-dist`（里面应有 `index.html`）。在 `services.parallel.volumes` 的 `- calendar:/data` 下方同级加一行 `- ./previous-dist:/app/dist:ro`，用 `docker compose up -d --no-build --force-recreate parallel` 沿用新版镜像。恢复新版网页时移除这一行，再执行同一命令。
+- **仅 Windows 客户端异常** · 可先用浏览器打开原站点。连接站点后客户端加载的是站点网页，换 EXE 无法切换站点网页版本。
+
+切换后再检查服务版本并重新打开站点。若确需恢复数据，先停服另存现有数据，在独立目录试恢复并核对升级后的新增和修改。不要直接用旧备份覆盖现有数据。
+
 ## 运维和数据
 
 直接运行 `python server/duallog_sync_server.py` 可使用下列环境变量。使用 `start.py` 时监听地址固定为本机，端口和数据目录由命令行指定。

@@ -13,10 +13,13 @@ import {
   Share,
   UserRoundPlus,
 } from 'lucide-react'
-import { clock, dateText, iso, LOCAL, ofKind, duration, elapsed, rangesOf } from './model.ts'
-import type { Row } from './model.ts'
+import {
+  clock, dateText, duration, elapsed, iso, LOCAL, ofKind, pad, rangesOf, spanText,
+  stopwatchText,
+} from './model.ts'
+import type { Row, Span, Timer } from './model.ts'
 import { errorMessage, messages, partnerPresence, presenceText, viewRows } from './sync.ts'
-import type { Store } from './sync.ts'
+import type { Conflict, Store } from './sync.ts'
 import { download, useDesk } from './workspace.ts'
 import { EditAvatar, Face } from './Avatar.tsx'
 import { Failure, Segments, Sheet } from './Editors.tsx'
@@ -29,7 +32,6 @@ import {
   readBackup,
 } from './legacy.ts'
 import type { Pick } from './legacy.ts'
-import { spanText } from './model.ts'
 import { invitationCode } from './serverLink.ts'
 import { ServerSettings } from './ServerSettings.tsx'
 import { UpdateRow } from './UpdateRow.tsx'
@@ -64,7 +66,7 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
   const url = invite ? location.origin + '/#invite=' + encodeURIComponent(invite.code) : ''
   const [showCode, setShowCode] = useState(false)
   const conflicts = Object.keys(data.conflicts).length
-  const pending = Object.keys(data.pending).length
+  const pending = Object.keys(data.pending).length + Object.keys(data.reactions?.pending ?? {}).length
   useEffect(() => {
     void planner.vault.get<Store>('calendar-' + LOCAL).then((store) => {
       if (store) setLocal(viewRows(store, LOCAL).length)
@@ -297,7 +299,7 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
                 </div>
                 {leave && (
                   <div className="form-stack">
-                    <p>双方将停止互看。共同计划由发起人保留，实际记录和标签各自保留，后续修改互不影响。</p>
+                    <p>双方将停止互看，表情回应会清除。共同计划由发起人保留，实际记录和标签各自保留，后续修改互不影响。</p>
                     <button
                       className="danger-fill"
                       disabled={busy}
@@ -627,11 +629,101 @@ function version(row: Row | null, labels: Labels) {
           ]
   return [v.title, labels.get(v.cat, row?.owner).title, ...info, v.note].filter(Boolean).join(' · ')
 }
+
+function preciseTime(t: number) {
+  return clock(t) + ':' + pad(new Date(t).getSeconds())
+}
+
+function comparison(side: string, row: Row | null, labels: Labels, at?: number) {
+  const v = row?.value
+  if (at === undefined || !v || (v.kind !== 'timer' && v.kind !== 'log'))
+    return (
+      <p>
+        <small>{side}</small>
+        {version(row, labels)}
+      </p>
+    )
+
+  const since = v.kind === 'timer' ? v.since : null
+  const state = v.kind === 'log' ? (v.hidden ? '仅复盘' : '实际记录') : since ? '计时中' : '已暂停'
+  const total = elapsed(rangesOf(v, at))
+  const year = new Date(at).getFullYear()
+  const stamp = (t: number) =>
+    dateText(iso(t), new Date(t).getFullYear() !== year) + ' ' + preciseTime(t)
+  const part = ([start, end]: Span) => (
+    <span key={start} className="conflict-span">
+      <span>{stamp(start)}</span> –{' '}
+      <span>{iso(start) === iso(end) ? preciseTime(end) : stamp(end)}</span>
+    </span>
+  )
+  const count = v.ranges.length + (since ? 1 : 0)
+  const earlier = count > 2 ? count - 1 : 0
+  return (
+    <section className="conflict-version" aria-label={side}>
+      <span className="conflict-clock">
+        <strong>{side} · {state}</strong>
+        {total > 0 && (
+          <span>累计 <b>{total < 1000 ? '不足 1 秒' : stopwatchText(total)}</b></span>
+        )}
+      </span>
+      <span>{v.title} · {labels.get(v.cat, row.owner).title}</span>
+      {v.ranges.slice(earlier).map(part)}
+      {since && <span className="conflict-span">{stamp(since)} 至今</span>}
+      {!count && <span className="conflict-span">暂无计时片段</span>}
+      {earlier > 0 && (
+        <details>
+          <summary>此前 {earlier} 段计时</summary>
+          {v.ranges.slice(0, earlier).map(part)}
+        </details>
+      )}
+      {v.note && <span>{v.note}</span>}
+    </section>
+  )
+}
+
+function versions({ local, remote, reason }: Conflict, labels: Labels, now: number) {
+  const at = local.value?.kind === 'timer' || remote?.value?.kind === 'timer' ? now : undefined
+  return (
+    <>
+      <h3>
+        {at !== undefined && reason === 'changed'
+          ? '计时有两个版本，请核对后选择'
+          : messages[reason] || '需要选择保留的内容'}
+      </h3>
+      {comparison('本机', local, labels, at)}
+      {comparison('已同步', remote, labels, at)}
+    </>
+  )
+}
+
 export function Conflicts() {
   const { labels, view, planner, close, notify } = useDesk()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const items = Object.entries(view.data.conflicts)
+  const [at, setAt] = useState(() => planner.now())
+  useEffect(() => {
+    const running = Object.values(view.data.conflicts)
+      .flatMap((c) => [c.local.value, c.remote?.value])
+      .filter((v): v is Timer => v?.kind === 'timer' && !!v.since)
+    if (!running.length) return
+    // Compare both sides at one instant and tick with the stopwatch, even after sleep.
+    let id: number
+    const tick = () => {
+      window.clearTimeout(id)
+      if (document.visibilityState === 'hidden') return
+      const t = planner.now()
+      setAt(t)
+      const next = Math.min(...running.map((v) => 1000 - (elapsed(rangesOf(v, t)) % 1000)))
+      id = window.setTimeout(tick, next + 5)
+    }
+    tick()
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearTimeout(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [view.data.conflicts, planner, view.lastSync])
   async function choose(id: string, action: 'local' | 'remote' | 'copy') {
     if (busy) return
     setBusy(true)
@@ -653,15 +745,7 @@ export function Conflicts() {
         {!items.length && <p>所有修改都已处理。</p>}
         {items.map(([id, c]) => (
           <div className="group conflict" key={id}>
-            <h3>{messages[c.reason] || '需要选择保留的内容'}</h3>
-            <p>
-              <small>本机</small>
-              {version(c.local, labels)}
-            </p>
-            <p>
-              <small>已同步</small>
-              {version(c.remote, labels)}
-            </p>
+            {versions(c, labels, at)}
             <div className="form-actions">
               <button className="secondary" disabled={busy} onClick={() => void choose(id, 'remote')}>
                 {c.remote?.value ? '保留同步版' : '放弃本机修改'}

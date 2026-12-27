@@ -22,6 +22,7 @@ KEY = re.compile(r"[a-zA-Z0-9_-]{3,128}")
 DEFAULT_NAMES = dict(study="学习", work="工作", life="生活", health="运动", rest="休息", social="社交")
 CATEGORIES = set(DEFAULT_NAMES)
 PRIVATE = {"task", "journal", "label"}
+REACTIONS = frozenset("🩷 👍 👎 ‼️ 😂 ✔️ 😍 🥰 🤗 😘 😎 🤔 😮 🥳 🤭 🥹 😭 😢 😴 😅 🙌 👏 💪 🤝 🙏 🫶 👀 🎉 🔥 ✨ 💯 ☕ 🌹 💡".split())
 TAG = re.compile(r"tag-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
@@ -57,6 +58,11 @@ CREATE TABLE IF NOT EXISTS receipts(
 CREATE TABLE IF NOT EXISTS nudges(
  id TEXT PRIMARY KEY, room TEXT NOT NULL, sender TEXT NOT NULL,
  recipient TEXT NOT NULL, sent INTEGER NOT NULL, read INTEGER);
+CREATE TABLE IF NOT EXISTS reaction_versions(
+ room TEXT PRIMARY KEY, rev INTEGER NOT NULL, cleared INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS reactions(
+ id TEXT PRIMARY KEY, room TEXT NOT NULL, actor TEXT NOT NULL, emoji TEXT, rev INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS reaction_room ON reactions(room,rev);
 """
 
 
@@ -395,6 +401,14 @@ def save(db, key, owner, data):
                   DO UPDATE SET rev=excluded.rev, value=excluded.value""",
         (key, owner, revision, value),
     )
+    # All writers, including old clients, pass here. A later undo or re-share
+    # must not resurrect reactions from before a privacy transition.
+    if not data or data["kind"] not in ("plan", "log") or data.get("hidden"):
+        db.execute(
+            """UPDATE reaction_versions SET rev=rev+1, cleared=rev+1
+               WHERE room=(SELECT room FROM reactions WHERE id=?)""", (key,)
+        )
+        db.execute("DELETE FROM reactions WHERE id=?", (key,))
     return revision
 
 
@@ -455,6 +469,8 @@ def shared_label(db, actor, value):
 def leave(db, user):
     other = partner_for(db, user)
     check(other, "unpaired", 409)
+    db.execute("DELETE FROM reactions WHERE room=?", (user["room"],))
+    db.execute("DELETE FROM reaction_versions WHERE room=?", (user["room"],))
     for member in (user["id"], other["id"]):
         rows = db.execute(
             "SELECT * FROM items WHERE owner=? AND value IS NOT NULL", (member,)
@@ -531,7 +547,7 @@ def clock_transition(current, value, command):
     return {**current, "since": None, "ranges": [*parts, [start, max(start + 1, ts)]]}
 
 
-def apply(db, user, other, op):
+def apply(db, user, other, op, replies):
     check(isinstance(op, dict))
     actor = user["id"]
     key, op_id, base = op.get("id"), op.get("opId"), op.get("base")
@@ -609,6 +625,8 @@ def apply(db, user, other, op):
         value = shared_label(db, actor, value)
     if current != value:
         revision = save(db, key, owner, value)
+        if op.get("reply"):
+            replies[key] = (base, revision)
         if other and value and value["kind"] == "label":
             # Same transaction, separate account revisions. The partner edits
             # their own copy through normal version checks and conflict handling.
@@ -660,6 +678,66 @@ def avatars_current(db, actor, partner, body):
     return set(known) == {row["version"] for row in rows}
 
 
+def reaction_version(db, room):
+    row = one(db, "SELECT rev,cleared FROM reaction_versions WHERE room=?", room)
+    return tuple(row) if row else (0, 0)
+
+
+def exchange_reactions(db, user, partner, body, reset, replies):
+    room, actor = user["room"], user["id"]
+    cursor, edits = body["reactionCursor"], body.get("reactionOps", [])
+    check(type(cursor) is int and 0 <= cursor < 2**53)
+    check(isinstance(edits, list) and len(edits) <= 50)
+    head, cleared = reaction_version(db, room)
+    results = []
+    for edit in edits:
+        check(isinstance(edit, dict) and set(edit) == {"id", "opId", "base", "target", "emoji"})
+        key, op, emoji = edit["id"], edit["opId"], edit["emoji"]
+        check(all(isinstance(s, str) and KEY.fullmatch(s) for s in (key, op)))
+        check(all(type(n) is int and 0 <= n < 2**53 for n in (edit["base"], edit["target"])))
+        check(emoji is None or (isinstance(emoji, str) and emoji in REACTIONS))
+        # Check membership, ownership and current visibility before looking up
+        # any reaction. Never include a target or its revision in a rejection.
+        row = partner and one(db, "SELECT * FROM items WHERE id=? AND owner=?", key, partner)
+        item = row and visible(row, actor)
+        if not item or item["value"]["kind"] not in ("plan", "log"):
+            results.append({"opId": op, "error": "unavailable"})
+            continue
+        old = one(db, "SELECT * FROM reactions WHERE room=? AND id=? AND actor=?", room, key, actor)
+        rev = old["rev"] if old else 0
+        # Absolute assignments and a persistent null after withdrawal make
+        # retries idempotent even after another device changed its mind.
+        if emoji != (old["emoji"] if old else None):
+            # A successful RSVP in this transaction changes just the answer.
+            # Accept the pre-RSVP target only for that exact revision pair.
+            answered = replies.get(key) == (edit["target"], row["rev"])
+            if edit["base"] != rev or (edit["target"] != row["rev"] and not answered):
+                results.append({"opId": op, "error": "changed"})
+                continue
+            head += 1
+            rev = head
+            db.execute(
+                "INSERT OR REPLACE INTO reaction_versions VALUES(?,?,?)", (room, head, cleared)
+            )
+            db.execute("INSERT OR REPLACE INTO reactions VALUES(?,?,?,?,?)",
+                       (key, room, actor, emoji, rev))
+        results.append({"opId": op, "rev": rev})
+    reset = reset or cursor < cleared or cursor > head or cursor == 0
+    changes = []
+    if partner and head:
+        for row in db.execute(
+            """SELECT i.*, r.actor, r.emoji, r.rev AS version
+               FROM reactions r JOIN items i ON i.id=r.id
+               WHERE r.room=? AND r.rev>?""", (room, 0 if reset else cursor)
+        ):
+            if (row["actor"], row["owner"]) not in ((actor, partner), (partner, actor)):
+                continue
+            item = visible(row, row["actor"])
+            if item and item["value"]["kind"] in ("plan", "log"):
+                changes.append(dict(id=row["id"], actor=row["actor"], emoji=row["emoji"], rev=row["version"]))
+    return dict(cursor=head, reset=reset, changes=changes, results=results)
+
+
 def exchange(db, user, body):
     actor = user["id"]
     other = partner_for(db, user)
@@ -670,6 +748,7 @@ def exchange(db, user, body):
     known = known_avatars(body)
     supports_labels = body.get("labels") is True
     results = []
+    replies = {}
     for op in ops:
         try:
             if (
@@ -688,7 +767,7 @@ def exchange(db, user, body):
                     and op["value"].get("cat") == "life"
                 ):
                     op["value"]["cat"] = previous["cat"]
-            outcome = apply(db, user, other, op)
+            outcome = apply(db, user, other, op, replies)
             if not supports_labels and outcome.get("remote"):
                 legacy_item(outcome["remote"])
             results.append(outcome)
@@ -745,6 +824,8 @@ def exchange(db, user, body):
         "cursor": head,
         "reset": reset,
         "changes": items,
+        **({"reactions": exchange_reactions(db, user, partner, body, reset, replies)}
+           if "reactionCursor" in body else {}),
         **({"peerLabels": peer_labels(db, partner, actor)} if supports_labels and peer_changed else {}),
         "results": results,
         "nudge": dict(nudge) if nudge else None,

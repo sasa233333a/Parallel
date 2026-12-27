@@ -34,6 +34,16 @@
 #root .app .period-segment::before {
   border-radius: calc(var(--rad-group) - var(--control-inset));
 }
+/* Keep the wide picker centered without introducing a transformed layer
+   when the stage first crosses the calendar toolbar breakpoint. */
+@container stage (min-width: 805px) {
+  #root .app.full .calendar-toolbar .period-switch {
+    inset-inline: 0;
+    width: fit-content;
+    margin-inline: auto;
+    transform: none;
+  }
+}
 #root .app :is(.brand, .toolbar, .right > .timer-panel) {
   -webkit-app-region: drag;
   app-region: drag;
@@ -132,6 +142,8 @@
 @media (width < 900px) {
   #root .app:is(.full, .medium) .toolbar { padding-right: calc(var(--win-keys) + 8px); }
 }
+:root[data-win-sizing] #root .app .sidebar::before,
+:root[data-win-sizing] #root .app :is(.brand, .toolbar, .right > .timer-panel),
 #root .app:has(dialog[open]) .sidebar::before,
 #root .app:has(dialog[open]) :is(.brand, .toolbar, .right > .timer-panel) {
   -webkit-app-region: no-drag;

@@ -31,6 +31,10 @@ namespace DualLog
           }) });
           const apply = () => chrome.webview.postMessage(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
           const setup = () => {
+            chrome.webview.addEventListener('message', ({data}) => {
+              if (data === 'frame:sizing' || data === 'frame:ready')
+                document.documentElement.toggleAttribute('data-win-sizing', data === 'frame:sizing');
+            });
             new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             const style = document.createElement('style');
             style.textContent = `/*FRAME*/`;
@@ -194,6 +198,7 @@ namespace DualLog
 
         private void Status(string text, bool retry)
         {
+            SetSizing(false);
             message.Text = text;
             action.Visible = retry;
             localAction.Visible = retry && !Program.LocalOnly && !runtimeMissing;

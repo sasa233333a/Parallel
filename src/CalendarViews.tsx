@@ -34,6 +34,7 @@ import {
   weekday,
 } from './model.ts'
 import { plannedTime, useBlockActions } from './CalendarActions.tsx'
+import { ReactionCard } from './Reactions.tsx'
 import { WeekCanvas } from './WeekCanvas.tsx'
 
 export function PeriodControl({
@@ -161,7 +162,7 @@ function AgendaRows({ day, list, lane = false }: { day: string; list: Block[]; l
         plannedTime(comparison ?? last)
       : text
     return (
-      <button
+      <ReactionCard entry={b.entry} layout="agenda"
         key={b.entry.id}
         data-item={b.entry.id}
         className={'agenda-line ' + cls}
@@ -205,7 +206,7 @@ function AgendaRows({ day, list, lane = false }: { day: string; list: Block[]; l
                   : clock(b.end)}
           </small>
         </span>
-      </button>
+      </ReactionCard>
     )
   })
 }

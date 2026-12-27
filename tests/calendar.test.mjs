@@ -9,6 +9,7 @@ import {
   toggleTimer,
   finishTimer,
   elapsed,
+  activityDuration,
   stopwatchText,
   timerText,
   daily,
@@ -213,7 +214,7 @@ test('a short timer leaves both adjacent events in place', () => {
   }
 })
 
-test('only the personal stopwatch shows seconds and never rounds up or wraps at midnight', () => {
+test('the personal stopwatch and minute-only readouts never round up or wrap at midnight', () => {
   for (const [ms, dial, calendar] of [
     [0, '00:00:00', '00:00'],
     [59999, '00:00:59', '00:00'],
@@ -223,6 +224,20 @@ test('only the personal stopwatch shows seconds and never rounds up or wraps at 
     assert.equal(stopwatchText(ms), dial)
     assert.equal(timerText(ms), calendar)
   }
+})
+
+test('avatar durations label completed seconds, minutes and unbounded hours', () => {
+  for (const [ms, text] of [
+    [0, '0秒'],
+    [42999, '42秒'],
+    [59999, '59秒'],
+    [60000, '1分00秒'],
+    [3 * m + 42000, '3分42秒'],
+    [HOUR - 1, '59分59秒'],
+    [HOUR, '1小时00分00秒'],
+    [3 * HOUR + 42 * m + 5099, '3小时42分05秒'],
+    [123 * HOUR + 2 * m + 9999, '123小时02分09秒'],
+  ]) assert.equal(activityDuration(ms), text)
 })
 
 test('free timing uses real time even while viewing tomorrow, no planned minutes', () => {
@@ -782,6 +797,90 @@ test('two accounts and a second device can sync independently, retry and resolve
   await sync(b)
   assert.equal(get(b, 'p02').owner, phone.view.owner)
 })
+test('reactions survive a lost receipt, a later edit, reload and concurrent changes', async () => {
+  const slot = key('reaction-client')
+  const a = await client(), b = await client(slot), phone = await client()
+  await signup(a, 'event-owner')
+  await signup(b, 'event-reader')
+  await a.invitation('')
+  await b.changePair(a.view.invite.code)
+  await a.save('react-to-me', plan)
+  await sync(a)
+  await sync(b)
+  await phone.login('event-reader@example.test', 'test-calendar-only')
+  await sync(phone)
+  const event = get(b, 'react-to-me')
+  const read = (p) => p.view.data.reactions?.rows[event.id]
+  const before = structuredClone(get(a, event.id))
+  await assert.rejects(a.react(before, '👍'), /stale/)
+  await b.react(event, '🩷')
+  const send = b.room.bind(b)
+  b.room = async (...args) => {
+    await send(...args)
+    await b.react(event, '✔️')
+    throw Error('offline')
+  }
+  await b.sync()
+  assert.equal(b.view.status, 'offline')
+  await sync(a)
+  assert.equal(read(a).emoji, '🩷')
+  const reload = await client(slot)
+  assert.equal(reload.view.data.reactions.sending[0].emoji, '🩷')
+  assert.equal(reload.view.data.reactions.pending[event.id].emoji, '✔️')
+  await reload.sync()
+  assert.equal(reload.view.status, 'pending')
+  await sync(reload)
+  await sync(a)
+  assert.equal(read(a).emoji, '✔️')
+  assert.equal(read(a).actor, b.view.owner)
+  assert.equal(read(a).rev, 2)
+  assert.deepEqual(get(a, event.id), before)
+  assert.deepEqual(get(reload, event.id), event)
+  await phone.react(get(phone, event.id), '😂')
+  await sync(phone)
+  assert.match(phone.view.notice, /已更新/)
+  assert.equal(read(phone).emoji, '✔️')
+  assert.deepEqual(phone.view.data.conflicts, {})
+  await phone.react(get(phone, event.id), null)
+  await sync(phone)
+  await sync(a)
+  assert.equal(read(a).emoji, null)
+  // Both edits queued offline, then another tap while the next RSVP is in flight.
+  const joint = { ...plan, guest: phone.view.owner, answer: 'pending' }
+  await a.save('react-invite', joint)
+  await sync(a)
+  await sync(phone)
+  const invite = get(phone, 'react-invite')
+  await phone.react(invite, '🤝')
+  await phone.save(invite.id, { ...joint, answer: 'accepted' }, invite.rev, true)
+  await sync(phone)
+  await sync(a)
+  assert.equal(get(a, invite.id).value.answer, 'accepted')
+  assert.equal(a.view.data.reactions.rows[invite.id].emoji, '🤝')
+  const accepted = get(phone, invite.id)
+  await phone.save(invite.id, { ...joint, answer: 'declined' }, accepted.rev, true)
+  const submit = phone.room.bind(phone)
+  phone.room = async (...args) => {
+    const result = await submit(...args)
+    await phone.react(accepted, '😢')
+    return result
+  }
+  await phone.sync()
+  phone.room = submit
+  await sync(phone)
+  await sync(a)
+  assert.equal(get(a, invite.id).value.answer, 'declined')
+  assert.equal(a.view.data.reactions.rows[invite.id].emoji, '😢')
+  await phone.react(event, '👍')
+  await a.changePair()
+  await phone.sync()
+  assert.equal(phone.view.session.partner, null)
+  assert.equal(phone.view.data.reactions, undefined)
+  assert.equal(get(phone, event.id), undefined)
+  await sync(phone)
+  assert.deepEqual(phone.view.data.reactions.pending, {})
+})
+
 test('lost acknowledgement, edit while offline and reload preserve both changes', async () => {
   const slot = key('lost')
   const primary = await client(slot),
@@ -898,7 +997,7 @@ test('selected plan remains available on a different day, including a timer acro
   assert.equal(timeAt(day, '10:59:35') - at('10:59'), 35000)
 })
 import { convert, importItems, readBackup, backupRows, migrationOptions } from '../src/legacy.ts'
-import { compactLanes, extractCode } from '../src/model.ts'
+import { compactLanes, extractCode, laneWidthBucket } from '../src/model.ts'
 test('legacy migration separates actual, planned, tasks and journal and never duplicates a second import', async () => {
   const p = await client(),
     day = '2026-12-24'
@@ -951,6 +1050,21 @@ test('crowded phone lanes preserve every event and wide views retain direct drag
   assert.equal(small.length, 1)
   assert.equal(small[0].members.length, 4)
   assert.deepEqual(wide, cards)
+})
+test('resize buckets preserve grouping on both sides of every lane breakpoint', () => {
+  for (let lanes = 2; lanes <= 12; lanes++) {
+    const entries = Array.from({ length: lanes }, (_, i) => row(plan, 'plan-' + i))
+    const cards = blocksFor(entries, user, day, at('11:00'), true, 80)
+    const threshold = lanes * 93
+    assert.equal(laneWidthBucket(threshold), laneWidthBucket(threshold + 92))
+    for (const width of [0, 1, 92, threshold - 1, threshold, threshold + 1, threshold - 1]) {
+      const result = compactLanes(cards, 80, laneWidthBucket(width))
+      if (width < threshold) {
+        assert.equal(result.length, 1)
+        assert.deepEqual(result[0].members, cards)
+      } else assert.deepEqual(result, cards)
+    }
+  }
 })
 test('invitation code, link fragment and expiry use the same acceptance path', async () => {
   const a = await client(),

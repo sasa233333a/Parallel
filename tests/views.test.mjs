@@ -54,6 +54,7 @@ window.HTMLDialogElement.prototype.close ||= function () {
 }
 const { WeekStrip, TimerControls, Tasks, Review } = await vite.ssrLoadModule('/src/Panels.tsx')
 const { TimerLink } = await vite.ssrLoadModule('/src/TimerLink.tsx')
+const { Conflicts } = await vite.ssrLoadModule('/src/Account.tsx')
 const { UpdateRow } = await vite.ssrLoadModule('/src/UpdateRow.tsx')
 const { ReleaseNotes } = await vite.ssrLoadModule('/src/ReleaseNotes.tsx')
 const day = '2026-12-24'
@@ -156,7 +157,8 @@ async function mount(period, options = {}) {
   const report = period === 'day' ? h(Review) : h(PeriodReport, { data, locate: phone ? undefined : props.locate })
   const content = options.settings ? h(CalendarSettings)
     : options.hidden ? h(HiddenRecords)
-      : options.report ? report : view
+      : options.conflicts ? h(Conflicts)
+        : options.report ? report : view
   await act(async () =>
     root.render(h(Context.Provider, { value: values }, options.tasks && h(Tasks), content)),
   )
@@ -413,7 +415,7 @@ test('a partner timer leaves the presence status and avatar action available', a
   }
   await mount('day', { entries: [timer], extra: { view } })
   assert.equal(find('.partner-head .presence').textContent, '在线')
-  assert.equal(find('.partner-head .activity').textContent, '计时中 · 00:03')
+  assert.equal(find('.partner-head .activity').textContent, '计时中 · 3分00秒')
   assert.ok(find('.partner-head .avatar i.online'))
   assert.equal(find('.partner-head .avatar-button').getAttribute('aria-label'), '拍一拍搭档')
 })
@@ -424,10 +426,47 @@ test('a running partner timer survives last-device disconnect without a false on
   }
   const timer = { id: 'away', owner: 'partner', value: startTimer(undefined, now - 240000) }
   await mount('day', { entries: [timer], extra: { view } })
-  assert.equal(find('.partner-head .activity').textContent, '计时中 · 00:04')
+  assert.equal(find('.partner-head .activity').textContent, '计时中 · 4分00秒')
   assert.doesNotMatch(find('.partner-head').textContent, /离线|在线/)
   assert.match(find('.partner-head .avatar-button').title, /设备未连接/)
   assert.equal(all('.partner-head .avatar i').length, 0)
+})
+test('avatar clocks tick independently on calibrated seconds and freeze completed ranges', async (t) => {
+  let time = now
+  const scheduled = []
+  t.mock.method(window, 'setTimeout', (fn, delay) => scheduled.push({ fn, delay }))
+  const mine = {
+    id: 'mine-paused', owner: 'me',
+    value: { ...startTimer(), since: null, ranges: [[now - 80000, now - 37500]] },
+  }
+  const partner = {
+    id: 'partner-active', owner: 'partner',
+    value: { ...startTimer(undefined, now - 49750), ranges: [[now - 100000, now - 90000]] },
+  }
+  const view = {
+    status: 'online', lastSync: now,
+    session: { account: { displayName: '我' }, partner: { displayName: '搭档', online: true } },
+  }
+  const seen = await mount('day', {
+    entries: [mine, partner], extra: { view, planner: { now: () => time } },
+  })
+  const own = find('.my-head .activity')
+  const peer = find('.partner-head .activity')
+  assert.equal(all('.track-head [role=timer]').length, 2)
+  assert.equal(own.textContent, '已暂停 · 42秒')
+  assert.equal(peer.textContent, '计时中 · 59秒')
+  assert.equal(scheduled.length, 1)
+  const { fn, delay } = scheduled[0]
+  assert.ok(delay >= 250 && delay < 300)
+  time += delay
+  await act(async () => fn())
+  assert.equal(peer.textContent, '计时中 · 1分00秒')
+  time += 162000
+  await act(async () => dispatch(document, 'visibilitychange', {}))
+  assert.equal(peer.getAttribute('aria-label'), '计时中 3分42秒')
+  assert.equal(peer.title, '计时中 · 3分42秒')
+  assert.equal(own.textContent, '已暂停 · 42秒')
+  assert.deepEqual(seen.commits, [])
 })
 test('loss of our connection never presents the partner as offline', async () => {
   const view = {
@@ -1060,6 +1099,13 @@ const activePlan = {
 }
 const running = { id: 'run', owner: 'me', rev: 1, value: startTimer(activePlan, timeAt(day, 652)) }
 for (const period of ['day', 'week']) {
+  test(period + ' covers the current rule only inside visible card bounds, including short events', async () => {
+    const short = { ...theirs, value: { ...theirs.value, start: timeAt(day, 650), end: timeAt(day, 655) } }
+    const earlier = { ...appointment, id: 'earlier' }
+    await mount(period, { phone: false, entries: [earlier, activePlan, short] })
+    assert.deepEqual(all('[data-at-now]').map((el) => el.dataset.block).sort(), ['mine', 'other'])
+  })
+
   test(period + ' pulls either edge of a short card without moving it or opening an editor', async () => {
     const short = { ...appointment, value: { ...appointment.value, end: timeAt(day, 555) } }
     const seen = await mount(period, { phone: false, entries: [short, theirs] })
@@ -1548,4 +1594,90 @@ test('single-fragment delete in a saved recording is draft-only until Save', asy
     dispatch(find('form'), 'submit')
   })
   assert.deepEqual(seen.commits[0][1].ranges, [session.value.ranges[1]])
+})
+
+const timerCopy = (ranges, since = null) => ({
+  ...appointment,
+  value: { ...startTimer(appointment, now), ranges, since },
+})
+const changed = (local, remote) => ({ local, remote, reason: 'changed' })
+const totals = () => all('.conflict-clock b').map((n) => n.textContent)
+
+test('timer comparison exposes second-level differences without resolving an old conflict', async () => {
+  const conflicts = {
+    old: changed(timerCopy([[now - 4500, now - 3000]]), timerCopy([[now - 4500, now - 2000]])),
+    saved: changed(timerCopy([[now - 3601000, now]]), {
+      ...appointment,
+      value: { kind: 'log', title: '阅读', cat: 'study', ranges: [[now - 3600000, now]] },
+    }),
+  }
+  const before = structuredClone(conflicts)
+  let closed = false
+  await mount('day', {
+    conflicts: true,
+    extra: { view: { data: { conflicts } }, close: () => (closed = true) },
+  })
+  assert.deepEqual(totals(), ['00:00:01', '00:00:02', '01:00:01', '01:00:00'])
+  assert.match(find('.conflict').textContent, /本机 · 已暂停.*10:59:57.*已同步 · 已暂停.*10:59:58/)
+  assert.doesNotMatch(find('.conflict').textContent, /不足 1 分钟|另一台设备/)
+  assert.doesNotMatch(all('.conflict')[1].textContent, /用本机版/)
+  await click(find('button[aria-label="关闭"]'))
+  assert.ok(closed)
+  assert.deepEqual(conflicts, before)
+})
+
+test('one clock sample updates running versions across a minute and leaves paused intervals fixed', async (ctx) => {
+  const live = timerCopy([[now - 90000, now - 60000]], now - 29000)
+  const conflicts = {
+    run: changed(timerCopy([[now - 59000, now]]), live),
+    other: changed(live, live),
+  }
+  let t = now + 750
+  let tick
+  ctx.mock.method(window, 'setTimeout', (fn, delay) => {
+    assert.equal(delay, 255)
+    tick = fn
+  })
+  await mount('day', {
+    conflicts: true,
+    extra: { view: { data: { conflicts } }, planner: { now: () => t } },
+  })
+  assert.match(find('.conflict').textContent, /已同步 · 计时中.*10:59:31 至今/)
+  assert.deepEqual(totals(), ['00:00:59', '00:00:59', '00:00:59', '00:00:59'])
+  t += 1000
+  await act(async () => tick())
+  assert.deepEqual(totals(), ['00:00:59', '00:01:00', '00:01:00', '00:01:00'])
+})
+
+test('missing, empty and sub-second versions stay distinct and ordinary conflicts keep their wording', async () => {
+  const conflicts = {
+    empty: changed(timerCopy([]), null),
+    short: changed(timerCopy([[now - 1, now]]), { ...appointment, value: null }),
+    plan: changed(appointment, appointment),
+  }
+  await mount('day', { conflicts: true, extra: { view: { data: { conflicts } } } })
+  const [empty, short, plan] = all('.conflict')
+  assert.match(empty.textContent, /暂无计时片段.*已删除或不可用/)
+  assert.doesNotMatch(empty.textContent, /累计|00:00:00/)
+  assert.match(short.textContent, /累计 不足 1 秒.*已删除或不可用/)
+  assert.match(plan.textContent, /另一台设备也改了这条记录/)
+  assert.doesNotMatch(plan.textContent, /累计/)
+})
+
+test('long timer comparisons show the last interval and retain earlier dates and hours', async () => {
+  const midnight = timeAt(day, 0)
+  const many = timerCopy([
+    [midnight - 90000000, midnight - 2000],
+    [midnight - 1000, midnight + 1500],
+    [now - 1500, now],
+  ])
+  const conflicts = { long: changed(many, null) }
+  await mount('day', { conflicts: true, extra: { view: { data: { conflicts } } } })
+  assert.deepEqual(totals(), ['25:00:02'])
+  assert.match(find('.conflict-version > .conflict-span').textContent, /10:59:58 – 11:00:00/)
+  assert.equal(find('details').open, false)
+  await click(find('summary'))
+  assert.ok(find('details').open)
+  assert.equal(all('details .conflict-span').length, 2)
+  assert.match(find('details').textContent, /12月23日 23:59:59 – 12月24日 00:00:01/)
 })

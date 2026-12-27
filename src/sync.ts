@@ -1,5 +1,7 @@
 import { key, LOCAL, finishTimer, toggleTimer, labelId, timerTitle, unassignedTimer } from './model.ts'
 import type { Entry, Row, Value, Person, Profile, Session } from './model.ts'
+import { enqueueReaction, hasReactions, mergeReactions } from './reactions.ts'
+import type { Emoji, ReactionReply, ReactionState } from './reactions.ts'
 
 export type Operation = {
   id: string
@@ -11,16 +13,20 @@ export type Operation = {
 }
 export type Conflict = { local: Row; remote: Row | null; reason: string; reply?: boolean }
 export type Store = {
+  reactions?: ReactionState
   hasLabels?: boolean
   cursor: number
   partner: string
   cache: Record<string, Row>
   pending: Record<string, Operation>
   sending?: Operation[]
+  // Only the last acknowledged timer is needed. Never sent to the server.
+  timerReceipt?: { opId: string; rev: number }
   conflicts: Record<string, Conflict>
   imports: Record<string, boolean>
 }
 export type Exchange = Profile & {
+  reactions?: ReactionReply
   peerLabels?: Row[]
   changes: Row[]
   cursor: number
@@ -239,9 +245,11 @@ export function edit(
 // Persist the exact ids before sending. Later edits stay in pending while that receipt is recovered.
 function reserve(state: Store) {
   if (!state.sending?.length) state.sending = Object.values(state.pending).slice(0, 50)
+  if (state.reactions && !state.reactions.sending?.length)
+    state.reactions.sending = Object.values(state.reactions.pending).slice(0, 50)
 }
 
-function rebase(next: Operation, sent: Operation, ack: Row | undefined) {
+function rebase(next: Operation, sent: Operation, ack: Pick<Row, 'value'> | undefined) {
   // A pause/save can happen while the server is acknowledging a start.
   // Carry its canonical endpoints into later edits without losing offline segments.
   if (
@@ -259,11 +267,12 @@ function rebase(next: Operation, sent: Operation, ack: Row | undefined) {
     })
     if (sent.value.since && ack.value.since) corrected.set(sent.value.since, ack.value.since)
     let end = 0
-    next.value.ranges = next.value.ranges.map(([s, e]) => {
+    const ranges = next.value.ranges.map(([s, e]): [number, number] => {
       const start = Math.max(end, corrected.get(s) ?? s)
       end = Math.max(start + 1, corrected.get(e) ?? e)
       return [start, end]
     })
+    next.value = { ...next.value, ranges }
     if (next.value.kind === 'timer' && next.value.since)
       next.value.since = Math.max(end, corrected.get(next.value.since) ?? next.value.since)
     return
@@ -316,6 +325,10 @@ export function reconcile(s: Store, me: string, batch: Operation[], res: Exchang
     if (!sent) continue
     const pending = s.pending[sent.id]
     if (!pending) continue
+    // A reaction queued while our invitation reply was in flight still
+    // refers to the exact plan whose answer the server just acknowledged.
+    const reaction = s.reactions?.pending[sent.id]
+    if (sent.reply && result.rev && reaction?.target === sent.base) reaction.target = result.rev
     if (result.conflict) {
       const remote = result.remote ?? s.cache[sent.id] ?? null
       if (pending.value?.kind === 'timer' && pending.value.since)
@@ -333,6 +346,8 @@ export function reconcile(s: Store, me: string, batch: Operation[], res: Exchang
       }
       delete s.pending[sent.id]
     } else if (pending.opId === sent.opId) {
+      if (sent.value?.kind === 'timer' && result.rev && s.cache[sent.id]?.rev === result.rev)
+        s.timerReceipt = { opId: sent.opId, rev: result.rev }
       delete s.pending[sent.id]
     } else if (result.rev && pending.base === sent.base) {
       // The user edited again while this exact operation was in flight.
@@ -370,6 +385,7 @@ export function resolve(s: Store, me: string, id: string, choice: 'remote' | 'lo
 }
 
 function detach(state: Store, me: string) {
+  delete state.reactions
   state.cursor = 0
   state.partner = ''
   for (const [id, row] of Object.entries(state.cache)) {
@@ -624,10 +640,12 @@ export class Planner {
     this.pendingNudge = ''
     const owner = session?.account.id || LOCAL
     let data = (await this.vault.get<Store>('calendar-' + owner)) || empty()
-    if (data.partner && data.partner !== session?.partner?.id) {
+    const detached = (s: Store) => (s.partner && s.partner !== session?.partner?.id) ||
+      (s.reactions && s.reactions.pairId !== session?.pairId)
+    if (detached(data)) {
       data = await this.vault.update<Store>('calendar-' + owner, (s) => {
         const next = s || empty()
-        if (next.partner && next.partner !== session?.partner?.id) detach(next, owner)
+        if (detached(next)) detach(next, owner)
         return next
       })
     }
@@ -677,18 +695,33 @@ export class Planner {
   }
   async save(id: string, value: Value | null, base?: number, reply = false, press = false) {
     const owner = this.view.owner
+    const seen = this.view.data.pending[id]
+    const source =
+      seen?.value?.kind === 'timer' && (base === undefined || base === seen.base) ? seen : undefined
     const at =
       value?.kind === 'timer' ? (value.since ?? value.ranges.at(-1)?.[1] ?? this.now()) : this.now()
     return this.adjust((state) => {
-      const previous = state.cache[id]?.value
+      const row = state.cache[id]
+      const previous = row?.value
+      const pending = state.pending[id]
+      // A click can queue behind the receipt transaction before it publishes.
+      // Follow only the exact operation we saw, never a newer edit from another device.
+      const confirmed =
+        source &&
+        !pending &&
+        state.timerReceipt?.opId === source.opId &&
+        state.timerReceipt.rev === row?.rev
       const live =
         press &&
         value?.kind === 'timer' &&
         owner !== LOCAL &&
-        !state.pending[id] &&
+        !pending &&
         Date.now() - this.view.lastSync < 45000 &&
         this.view.status !== 'offline'
-      edit(state, owner, id, value, reply, base)
+      edit(state, owner, id, value, reply, confirmed ? row.rev : base ?? source?.base)
+      if (confirmed) rebase(state.pending[id], source, row)
+      else if (source && pending?.opId === source.opId && pending.base !== source.base)
+        rebase(state.pending[id], source, pending)
       if (live) {
         if (!previous && value.since && !value.ranges.length)
           state.pending[id].timerAction = { action: 'start', at }
@@ -696,6 +729,12 @@ export class Planner {
           state.pending[id].timerAction = { action: value.since ? 'resume' : 'pause', at }
       }
     })
+  }
+  async react(entry: Entry, emoji: Emoji | null) {
+    const { session, status } = this.view
+    if (!session || status === 'expired') throw Error('login')
+    if (status === 'storage') throw Error('storage')
+    return this.adjust((state) => enqueueReaction(state, session, entry, emoji))
   }
   async resolve(id: string, choice: 'local' | 'remote' | 'copy') {
     const owner = this.view.owner
@@ -819,7 +858,7 @@ export class Planner {
         return
       }
       let s = this.view.data
-      if (s.sending?.length || Object.keys(s.pending).length) {
+      if (s.sending?.length || Object.keys(s.pending).length || hasReactions(s.reactions)) {
         s = await this.vault.update<Store>('calendar-' + owner, (previous) => {
           const state = previous || empty()
           reserve(state)
@@ -828,14 +867,19 @@ export class Planner {
         if (generation !== this.generation) return
       }
       const batch = s.sending || []
-      if (batch.length || !this.view.lastSync) this.publish({ status: 'syncing' })
+      const reactions = s.reactions?.pairId === session.pairId ? s.reactions : undefined
+      const reactionOps = reactions?.sending ?? []
+      const writing = batch.length || reactionOps.length
+      if (writing || !this.view.lastSync) this.publish({ status: 'syncing' })
       const active = pageVisible() || this.resident
-      const shouldWait = wait && active && !batch.length && !this.pendingNudge
+      const shouldWait = wait && active && !writing && !this.pendingNudge
       const sentAt = Date.now()
       const payload = {
         cursor: s.hasLabels ? s.cursor : 0,
         profileRev: session.profileRev,
         labels: true,
+        reactionCursor: reactions?.cursor ?? 0,
+        ...(reactionOps.length ? { reactionOps } : {}),
         avatars: [session.account, session.partner].flatMap((p) =>
           p?.avatarId && p.avatar ? [p.avatarId] : [],
         ),
@@ -870,13 +914,16 @@ export class Planner {
         elapsed < longPollTimeout && trip >= 0 && trip < 3000
       )
         this.clockOffset = result.time + Math.round(trip / 2) - received
+      let reactionNotice = ''
       const needsCalendar =
-        batch.length ||
+        writing ||
+        reactions?.cursor !== result.reactions?.cursor ||
         (!s.hasLabels && result.peerLabels) ||
         result.changes.length ||
         result.cursor !== s.cursor ||
         s.partner !== (result.partner?.id || '')
       const updateCalendar = (store: Store) => {
+        reactionNotice = mergeReactions(store, result.pairId, payload.reactionCursor, reactionOps, result.reactions)
         // Another tab may already have committed a newer reset.
         if (
           !batch.length &&
@@ -897,8 +944,10 @@ export class Planner {
         return
       }
       if (committed.retry) this.retry = true
-      const more = Object.keys((committed.data ?? this.view.data).pending).length > 0
+      const data = committed.data ?? this.view.data
+      const more = Object.keys(data.pending).length > 0 || hasReactions(data.reactions)
       this.publish({
+        ...(reactionNotice ? { notice: reactionNotice } : {}),
         session: next,
         ...(committed.data ? { data: committed.data } : {}),
         invite: next.partner ? null : this.view.invite,

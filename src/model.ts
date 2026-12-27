@@ -140,6 +140,13 @@ export function timerText(ms: number) {
 export function stopwatchText(ms: number) {
   return timerText(ms) + ':' + pad(Math.max(0, Math.floor(ms / 1000)) % 60)
 }
+export function activityDuration(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  if (seconds < 60) return seconds + '秒'
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  return (hours ? hours + '小时' + pad(minutes % 60) : minutes) + '分' + pad(seconds % 60) + '秒'
+}
 export type TimerSource = Entry<Plan | Task | Log>
 export const timerTitle = '计时'
 export function unassignedTimer(timer: Timer) {
@@ -375,13 +382,21 @@ export function timerBox(block: Block, column: Block[], day: string, now: number
   return { running, style: { top, height } }
 }
 
+const minLaneWidth = 93
+
+// For any lane count, all widths in a bucket make the same grouping decision.
+// The actual card edges still follow the column continuously in CSS.
+export function laneWidthBucket(width: number) {
+  return Math.floor(width / minLaneWidth) * minLaneWidth
+}
+
 export function compactLanes(blocks: Block[], height: number, width: number): (Block | Bundle)[] {
   const cards: (Block | Bundle)[] = []
   let set: Block[] = [],
     until = 0
   function flush() {
     if (!set.length) return
-    if (set.length > 1 && width / set[0].count < 93) {
+    if (set.length > 1 && width < set[0].count * minLaneWidth) {
       cards.push({ start: set[0].start, end: Math.max(...set.map(laneEnd)), members: set })
     } else cards.push(...set)
     set = []

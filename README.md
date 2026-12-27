@@ -6,6 +6,16 @@
 
 ![Parallel 双人日历与复盘，示例账户](docs/calendar.png)
 
+## 1.3.2 新功能
+
+- 在「日历显示」的「外观」里可选经典、自嘲熊或咖波。默认使用经典，选择只保存在本机，切换时计时不中断。
+- 日视图头像下显示计时或暂停时长。连续暂停、继续时同步更稳定，遇到跨设备计时冲突可逐段核对到秒。
+- 可以给搭档的计划和公开记录添加、更换或撤回表情。自建站点需先更新服务和网页。
+- 日视图和周视图的当前时间线会避开日程文字、角标和表情。日视图顶部的磨砂背景在滚动时保持连贯。
+- 改善 Windows 连续调整窗口大小时的流畅度，修复窗口还原高度和跨屏缩放问题。
+
+自建站点升级前请先[停服并验证备份](#备份和更新)。新服务首次启动会自动创建表情回应所需的数据表。网页异常时请[保留新服务和现有数据，只退回网页或客户端](docs/hosting.md#只退回网页或客户端)。
+
 ## 1.3.1 新功能
 
 - 桌面两侧栏改为贴边通高布局。Windows 窗口按钮与右栏在浅色、深色下同色，左上角标志与日历工具栏对齐。
@@ -22,7 +32,7 @@
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
-| 一个人在 Windows 上记录时间 | [安装版](https://github.com/sasa233333a/Parallel/releases/latest/download/Parallel-Setup-x64.exe) 或 [便携版](https://github.com/sasa233333a/Parallel/releases/download/v1.3.1/Parallel-1.3.1-windows-x64.exe)。打开就能用，无需账号和服务器 |
+| 一个人在 Windows 上记录时间 | [安装版](https://github.com/sasa233333a/Parallel/releases/latest/download/Parallel-Setup-x64.exe) 或 [便携版](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-windows-x64.exe)。打开就能用，无需账号和服务器 |
 | 已经收到搭档的邀请链接 | 手机直接打开链接。Windows 打开左下角头像 → **双人同步**，粘贴完整链接。[看图文步骤](#连接和邀请搭档) |
 | 我来搭建，供两个人远程使用 | [启动服务器](#选部署方式) → [让另一台设备访问](#让另一台设备访问) → [登录和配对](#连接和邀请搭档) |
 | 只想在本机浏览器使用 | 任选一种方式启动服务器，打开[本机日历](http://127.0.0.1:8127/) 即可。未登录的记录留在当前浏览器 |
@@ -37,18 +47,18 @@
 
 | 设备或环境 | 推荐路线 | 要下载什么 |
 | --- | --- | --- |
-| Windows 电脑，第一次搭建 | [Windows 部署](#windows-部署) | [自托管包 ZIP](https://github.com/sasa233333a/Parallel/releases/download/v1.3.1/Parallel-1.3.1-self-hosted.zip) |
+| Windows 电脑，第一次搭建 | [Windows 部署](#windows-部署) | [自托管包 ZIP](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip) |
 | Ubuntu 或 Debian，有终端或 SSH | [Linux 部署](#linux-部署) | 同一个自托管包，下文有下载命令 |
-| 已安装 Docker 的电脑、服务器或 NAS | [Docker 部署](#docker-部署) | [源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.1.zip)，包含 `compose.yaml` |
+| 已安装 Docker 的电脑、服务器或 NAS | [Docker 部署](#docker-部署) | [源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.2.zip)，包含 `compose.yaml` |
 | macOS | 可尝试 [Docker 部署](#docker-部署) | 使用 Docker Desktop，暂未在 macOS 实测 |
 
-以下步骤按 [v1.3.1](https://github.com/sasa233333a/Parallel/releases/tag/v1.3.1) 编写。自托管包已包含编译好的网页和 SQLite 服务端代码，无需安装 Node.js 或单独搭建数据库。Docker 会在容器内构建网页。服务器关机、休眠或断网时，其他设备无法实时同步。
+以下步骤按 [v1.3.2](https://github.com/sasa233333a/Parallel/releases/tag/v1.3.2) 编写。自托管包已包含编译好的网页和 SQLite 服务端代码，无需安装 Node.js 或单独搭建数据库。Docker 会在容器内构建网页。服务器关机、休眠或断网时，其他设备无法实时同步。
 
 ### Windows 部署
 
 **1. 安装 Python。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装 Python 3，推荐 3.13 或 3.14。安装后重新打开 PowerShell，输入 `py -3 --version`。看到 `Python 3.13.x` 或 `Python 3.14.x` 就可以继续。如果用的是 Python 安装管理器，可运行 `py install 3.13`。电脑有多个版本时，可把下文的 `py -3` 换成 `py -3.13` 选用已安装的 3.13。[Windows 安装说明](https://docs.python.org/3/using/windows.html)
 
-**2. 解压并打开终端。** 下载 [Parallel-1.3.1-self-hosted.zip](https://github.com/sasa233333a/Parallel/releases/download/v1.3.1/Parallel-1.3.1-self-hosted.zip)，右键选择「全部解压」。打开解压后的文件夹，直到能同时看到 `start.py`、`requirements.txt` 和 `dist`。点击资源管理器顶部地址栏，输入 `powershell` 并回车。
+**2. 解压并打开终端。** 下载 [Parallel-1.3.2-self-hosted.zip](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip)，右键选择「全部解压」。打开解压后的文件夹，直到能同时看到 `start.py`、`requirements.txt` 和 `dist`。点击资源管理器顶部地址栏，输入 `powershell` 并回车。
 
 **3. 首次运行。** 把下面三行依次粘贴到刚打开的窗口。前两行创建独立的 Python 环境并安装依赖，最后一行启动日历。
 
@@ -74,19 +84,19 @@ sudo apt install -y python3 python3-venv curl
 python3 --version
 ```
 
-**2. 下载安装包。** 如果服务器下载 GitHub 文件很慢，也可以在自己的电脑[下载自托管包](https://github.com/sasa233333a/Parallel/releases/download/v1.3.1/Parallel-1.3.1-self-hosted.zip)，用 SFTP 上传到服务器的 `~/parallel-server/` 目录，命名为 `parallel.zip`，跳过下面的 `curl` 命令。
+**2. 下载安装包。** 如果服务器下载 GitHub 文件很慢，也可以在自己的电脑[下载自托管包](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip)，用 SFTP 上传到服务器的 `~/parallel-server/` 目录，命名为 `parallel.zip`，跳过下面的 `curl` 命令。
 
 ```bash
 mkdir -p "$HOME/parallel-server"
 cd "$HOME/parallel-server"
-curl -fL --retry 2 --max-time 90 https://github.com/sasa233333a/Parallel/releases/download/v1.3.1/Parallel-1.3.1-self-hosted.zip -o parallel.zip
+curl -fL --retry 2 --max-time 90 https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip -o parallel.zip
 ```
 
 **3. 解压并启动。** 确认下载完成后，在同一个终端执行。
 
 ```bash
 python3 -m zipfile -e parallel.zip .
-cd Parallel-1.3.1
+cd Parallel-1.3.2
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python start.py
@@ -112,8 +122,8 @@ cat > "$HOME/.config/systemd/user/parallel-calendar.service" <<'EOF'
 Description=Parallel calendar
 
 [Service]
-WorkingDirectory=%h/parallel-server/Parallel-1.3.1
-ExecStart=%h/parallel-server/Parallel-1.3.1/.venv/bin/python start.py
+WorkingDirectory=%h/parallel-server/Parallel-1.3.2
+ExecStart=%h/parallel-server/Parallel-1.3.2/.venv/bin/python start.py
 Environment=PARALLEL_REGISTRATION=closed
 Restart=on-failure
 RestartSec=5
@@ -134,12 +144,12 @@ systemctl --user status parallel-calendar --no-pager
 
 **1. 准备 Docker。** Windows 或 macOS 可安装并启动 [Docker Desktop](https://docs.docker.com/compose/install/)，Linux 可安装 [Docker Engine](https://docs.docker.com/engine/install/) 和 [Compose 插件](https://docs.docker.com/compose/install/linux/)。在终端运行 `docker compose version` 和 `docker info`，确认能看到 Compose 版本和运行中的 Docker 服务信息。Windows 的 Docker Desktop 需要使用 Linux 容器。
 
-**2. 下载源码。** 下载 [v1.3.1 源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.1.zip) 并完整解压。打开同时包含 `compose.yaml` 和 `Dockerfile` 的目录，在这里打开终端。文件名带 `self-hosted` 的包用于前两种路线，里面没有 Compose 配置。
+**2. 下载源码。** 下载 [v1.3.2 源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.2.zip) 并完整解压。打开同时包含 `compose.yaml` 和 `Dockerfile` 的目录，在这里打开终端。文件名带 `self-hosted` 的包用于前两种路线，里面没有 Compose 配置。
 
 也可以用 Git 获取同一版本。已经解压源码的用户跳过这两行。
 
 ```sh
-git clone --branch v1.3.1 --depth 1 https://github.com/sasa233333a/Parallel.git
+git clone --branch v1.3.2 --depth 1 https://github.com/sasa233333a/Parallel.git
 cd Parallel
 ```
 
@@ -325,6 +335,8 @@ Windows 要更换站点时，点头像 → **同步服务器 → 切回本机**�
 
 ## 备份和更新
 
+升级站点前，等双方设备同步完成，关闭网页和客户端，再停服备份。自定义过数据目录的，请按实际路径备份。
+
 | 数据 | 默认位置 | 怎么备份 |
 | --- | --- | --- |
 | 本机日历、未登录的网页 | 当前 Windows 用户或当前浏览器 | 换设备、清除浏览器数据或切换站点前，在头像菜单导出 JSON |
@@ -335,16 +347,19 @@ Windows 要更换站点时，点头像 → **同步服务器 → 切回本机**�
 ```sh
 docker compose stop
 docker compose cp parallel:/data ../parallel-backup
-docker compose start
 ```
 
-每次备份使用一个新的目标目录，确认其中有 `calendar.sqlite3`。恢复前也要停服，保留当前数据副本，再将备份还原到原数据目录并保持原有读写权限。[Docker 复制文件说明](https://docs.docker.com/reference/cli/docker/compose/cp/)
+每次备份用新目录。确认备份中有 `calendar.sqlite3`，按[升级和恢复](docs/hosting.md#升级和恢复)验证副本后再升级。只做日常备份的 Docker 用户，验证后用 `docker compose start` 恢复运行。[Docker 复制文件说明](https://docs.docker.com/reference/cli/docker/compose/cp/)
 
 **服务器管理员可以读取站点数据。** 备份中有两个人的日历和登录会话，请保存在受保护的位置。不要将数据库、备份、邀请链接、`.env` 或隧道令牌传到公开仓库。个人导出的 JSON 只用于日程迁移，整站恢复需要服务器备份。
 
 - **Windows 安装版** · 点头像查看版本和 **检查更新**。自动更新默认关闭，手动检查或开启自动更新后从[本仓库的 GitHub Releases](https://github.com/sasa233333a/Parallel/releases) 获取客户端更新。下载完成后点 **重启并更新**。便携版退出托盘后用新版 EXE 替换。详见 [Windows 说明](windows/README.md#更新)。
 - **直接部署的服务器** · 先备份，解压新版自托管包到新文件夹，重新创建虚拟环境并安装依赖。用原系统用户和原数据目录[在关闭注册的状态下启动](#创建账号并关闭注册)。使用 systemd 时修改服务文件中的两个版本路径，运行 `systemctl --user daemon-reload` 和 `systemctl --user restart parallel-calendar`。
-- **Docker 服务器** · 先备份，在原项目目录更新源码，保留 `.env`、项目名和数据卷，再执行 `docker compose up -d --build`。客户端更新不会替你升级服务器。升级后再次检查 `/api/health` 并登录核对原有日程。
+- **Docker 服务器** · 在原项目目录更新源码，保留 `.env`、项目名和数据卷，再执行 `docker compose up -d --build`。
+
+**先核实服务，再打开网页。** 客户端更新不会升级服务器。在服务器上检查 [健康接口](http://127.0.0.1:8127/api/health) 返回的 `ok` 为 `true`、`version` 为目标版本，再重新打开站点，核对原有日程和配对。
+
+网页出问题时，保留新服务和当前数据，按[只退回网页或客户端](docs/hosting.md#只退回网页或客户端)操作。旧客户端仍可同步日程。不要让旧服务写入升级后的数据库，否则隐藏记录再公开时，原来的表情可能重现。不要用旧备份覆盖新记录。
 
 ## 常见问题
 
@@ -365,10 +380,11 @@ docker compose start
 ## 从记录到复盘
 
 - **安排时间**。日、周、月、年四种视图。拖动空白处安排日程，拖时间块的上下沿调整起止时间。在过去的时段划一段可以直接补记。
-- **随时计时**。在主窗口或 Windows 托盘开始、暂停、继续。结束时可以关联计划或单独命名。已关联的记录覆盖当天计划至少 80% 时，原计划收进实际记录卡，原始分段仍可编辑。
+- **随时计时**。在主窗口或 Windows 托盘开始、暂停、继续。今天的日视图在头像下显示累计时长，暂停时读数停在当前秒。两台设备同时改动计时时，可在「确认修改」中对照状态、累计时长和起停片段。结束时可以关联计划或单独命名。已关联的记录覆盖当天计划至少 80% 时，原计划收进实际记录卡，原始分段仍可编辑。
 - **两个人一起用**。两人各自创建账号，一人从账户页发出邀请，另一人打开链接确认。双方能看到对方的计划和可见记录。待办、备注和复盘笔记留给本人。
+- **回应搭档**。在搭档的计划或公开记录上点表情按钮，手机也可以长按。另选表情即可更换，再点一次已选表情即可撤回。双方使用支持回应的客户端并[升级自建站点](docs/hosting.md#升级和恢复)后都能看到回应。
 - **离线与备份**。本地编辑先存入 IndexedDB，已登录设备重连后增量同步。遇到冲突可以选择保留哪一版。账户页支持导出和导入 JSON。
-- **外观**。支持浅色、深色、跟随系统和[根据日出日落自动切换](docs/SOLAR.md)。
+- **外观**。支持浅色、深色、跟随系统和[根据日出日落自动切换](docs/SOLAR.md)。在「日历显示」的「计时器皮肤」中可选择经典、自嘲熊或咖波。选择仅保存在当前设备，切换时计时状态和累计时长保持不变。
 
 ## 开发和测试
 
@@ -389,6 +405,8 @@ python start.py
 打开 [本机日历](http://127.0.0.1:8127/)。也可以在仓库根目录用 `docker compose up -d --build` 启动同一套网页和 API。两种启动方式选一种即可。
 
 `npm run verify` 运行静态检查、生产构建、前后端测试和临时站点验证。测试使用独立的临时数据库。运行 `python tests/preview.py` 可开启一个带示例数据的本机预览，使用 `a@example.test` 和 `only-local-test` 登录。演示数据只由此预览命令创建。
+
+安装 Python Playwright 和 Chromium 或 Chrome 后，运行 `python -B tests/reactions_browser.py` 可在临时站点上验证双端回应、触屏操作和离线重连。无头浏览器截图保存在 `.local/reactions-qa/`。
 
 前端使用 React 和 TypeScript，后端使用 Python 和 SQLite。Windows 客户端使用 C# 与 WebView2。 Windows 打包步骤见 [Windows 构建说明](windows/README.md#从源码构建)。
 

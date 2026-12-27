@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections
+import contextlib
 import json
 import mimetypes
 import os
@@ -19,7 +20,7 @@ HOST = os.environ.get("PARALLEL_BIND", "127.0.0.1")
 PORT = int(os.environ.get("PARALLEL_PORT", "8127"))
 DATA_ROOT = Path(os.environ.get("PARALLEL_DATA", Path.home() / ".parallel" / "data")).expanduser()
 STATIC_ROOT = Path(os.environ.get("PARALLEL_WEB", Path(__file__).resolve().parent.parent / "dist"))
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 RATE_LOCK = threading.Lock()
 ATTEMPTS = collections.defaultdict(collections.deque)
 
@@ -130,7 +131,8 @@ class SyncHandler(BaseHTTPRequestHandler):
         path_db = self.server.data / "calendar.sqlite3"
         changes = route[:1] == ["pairs"] and route[2:] == ["changes"] and method == "POST"
         waited = 0
-        polling = changes and body.get("wait") is True and not body.get("ops") and not body.get("ack")
+        writing = changes and (body.get("ops") or body.get("reactionOps"))
+        polling = changes and body.get("wait") is True and not writing and not body.get("ack")
         if polling or (changes and body.get("active") is True):
             # Record foreground presence on arrival. A cancelled or abandoned
             # long poll must not renew it when the response is sent later.
@@ -153,6 +155,8 @@ class SyncHandler(BaseHTTPRequestHandler):
                             and body.get("partner") == partner
                             and body.get("partnerOnline", bool(left)) == bool(left)
                             and body.get("profileRev", actor["profile_rev"]) == actor["profile_rev"]
+                            and ("reactionCursor" not in body or
+                                 body["reactionCursor"] == store.reaction_version(db, actor["room"])[0])
                             and store.avatars_current(db, actor["id"], partner, body)):
                         delay = min(17, left / 1000) if left else 17
             if arrived and other:
@@ -167,7 +171,7 @@ class SyncHandler(BaseHTTPRequestHandler):
             result = store.dispatch(db, method, route, body, token)
         if changes:
             result["waitMs"] = waited
-        if (changes and body.get("ops")) or route[-1] in {"accept", "leave", "poke", "name", "avatar"}:
+        if writing or route[-1] in {"accept", "leave", "poke", "name", "avatar"}:
             self._wake()
         self._send(200, result)
 
@@ -175,7 +179,9 @@ class SyncHandler(BaseHTTPRequestHandler):
         try:
             self._route()
         except store.Problem as exc:
-            self._send(exc.status, {"error": exc.code})
+            # Unpairing can invalidate a poll just as its client aborts it.
+            with contextlib.suppress(ConnectionError, TimeoutError):
+                self._send(exc.status, {"error": exc.code})
         except (ValueError, OverflowError, UnicodeError, RecursionError):
             self._send(400, {"error": "invalid"})
         except (ConnectionError, TimeoutError):

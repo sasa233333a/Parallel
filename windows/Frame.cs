@@ -16,7 +16,8 @@ namespace DualLog
         private const int FrameChanged = 0x20, NoMoveSizeOrderActivate = 0x17;
         private CaptionKey[] keys;
         private bool integrated = true;
-        private bool overMax, pressedMax, calendarReady;
+        private bool overMax, pressedMax, calendarReady, restoring;
+        private bool sizing;
         private double zoom = 1;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -81,8 +82,8 @@ namespace DualLog
             {
                 if (!calendarReady) return false;
                 double px = DpiScale * zoom;
-                double width = Math.Round(ClientSize.Width / px, MidpointRounding.AwayFromZero);
-                double height = Math.Round((ClientSize.Height - Padding.Top) / px, MidpointRounding.AwayFromZero);
+                double width = Math.Ceiling(ClientSize.Width / px);
+                double height = Math.Ceiling((ClientSize.Height - Padding.Top) / px);
                 return width >= 1140 || (width >= 900 && height > 500);
             }
         }
@@ -103,16 +104,23 @@ namespace DualLog
             int w = (int)Math.Round(44 * scale);
             bool inspector = HasInspector;
             int h = (int)Math.Round((inspector ? 32 : 48) * scale);
-            for (int i = 0; i < keys.Length; i++)
+            // Keep the three HWNDs above the cover and WebView without rotating
+            // their z-order (and laying out the docked browser) on every pixel.
+            SuspendLayout();
+            try
             {
-                var key = keys[i];
-                key.Visible = integrated;
-                key.BackColor = inspector ? RailColor : BackColor;
-                key.SetBounds(ClientSize.Width - (3 - i) * w, edge, w, h);
-                key.RenderState(dark, maximized, scale);
-                key.BringToFront();
+                for (int i = keys.Length - 1; i >= 0; i--)
+                {
+                    var key = keys[i];
+                    key.Visible = integrated;
+                    key.BackColor = inspector ? RailColor : BackColor;
+                    key.SetBounds(ClientSize.Width - (3 - i) * w, edge, w, h);
+                    key.RenderState(dark, maximized, scale);
+                    Controls.SetChildIndex(key, keys.Length - 1 - i);
+                }
             }
-            ClipCaption(cover);
+            finally { ResumeLayout(true); }
+            if (!calendarReady) ClipCaption(cover);
             ClipCaption(browser);
             Invalidate(new Rectangle(0, 0, ClientSize.Width, edge + 1));
         }
@@ -133,6 +141,16 @@ namespace DualLog
         {
             base.OnResize(e);
             PositionCaption();
+        }
+
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            // Windows has already restored the correct outer bounds. WinForms
+            // can then add back the caption removed by WM_NCCALCSIZE.
+            if (restoring && WindowState == FormWindowState.Normal && Size == RestoreBounds.Size &&
+                width == Width && height > Height && height == SizeFromClientSize(ClientSize).Height)
+                height = Height;
+            base.SetBoundsCore(x, y, width, height, specified);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -194,8 +212,34 @@ namespace DualLog
             base.OnMouseCaptureChanged(e);
         }
 
+        // Windows owns the pointer throughout an interactive border resize.
+        // Avoid rebuilding WebView2's draggable rectangles on every width change.
+        private void SetSizing(bool active)
+        {
+            if (sizing == active || !integrated || !calendarReady || browser == null || browser.IsDisposed) return;
+            try
+            {
+                var core = browser.CoreWebView2;
+                if (core == null) return;
+                core.PostWebMessageAsString(active ? "frame:sizing" : "frame:ready");
+                sizing = active;
+            }
+            catch (InvalidOperationException) { }
+            catch (COMException) { }
+        }
+
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0x214) SetSizing(true); // WM_SIZING, never a title-bar move
+            if (m.Msg == 0x232 || m.Msg == 0x1f) SetSizing(false); // WM_EXITSIZEMOVE / WM_CANCELMODE
+            if (integrated && m.Msg == 0x47 && WindowState != FormWindowState.Normal &&
+                !restoring && !IsZoomed(m.HWnd)) // WM_WINDOWPOSCHANGED
+            {
+                restoring = true;
+                try { base.WndProc(ref m); }
+                finally { restoring = false; }
+                return;
+            }
             if (m.Msg == 0x112 && updates != null) // WM_SYSCOMMAND
             {
                 int command = (int)(m.WParam.ToInt64() & 0xfff0);

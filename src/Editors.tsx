@@ -32,6 +32,7 @@ import { spanText, draft, nextStart, blocksFor } from './model.ts'
 import { errorMessage } from './sync.ts'
 
 import { Sheet } from './Sheet.tsx'
+import { ReactionCard, ReactionDetail } from './Reactions.tsx'
 import { CategoryPicker } from './Labels.tsx'
 export { Sheet } from './Sheet.tsx'
 
@@ -197,6 +198,7 @@ function ReadOnly({ entry }: { entry: Entry }) {
               ? (v.since ? '计时中 · ' : '已暂停 · ') + timerText(elapsed(info))
               : '已记录 ' + duration(elapsed(info))}
         </p>
+        <ReactionDetail entry={entry} />
         {info.map((span) => (
           <div className="line" key={span[0]}>
             {dateText(iso(span[0]))}　{spanText(span)}
@@ -436,6 +438,7 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
   return (
     <Sheet title={title} close={close}>
       <form className="form-stack" onSubmit={(e) => void save(e)}>
+        {base && <ReactionDetail entry={base} />}
         {!panel.entry && item.kind !== 'task' && !plan?.guest && !selection && (
           <Segments
             items={[
@@ -1139,7 +1142,7 @@ export function Overlap({ panel }: { panel: Extract<Panel, { type: 'overlap' }> 
                   ? '正在计时'
                   : '已暂停'
           return (
-            <button
+            <ReactionCard entry={entry} layout="group"
               key={entry.id + index}
               className="line"
               data-cat={v.cat}
@@ -1160,7 +1163,7 @@ export function Overlap({ panel }: { panel: Extract<Panel, { type: 'overlap' }> 
                 </small>
               </span>
               <ChevronRight />
-            </button>
+            </ReactionCard>
           )
         })}
       </div>

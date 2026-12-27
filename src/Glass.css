@@ -104,11 +104,42 @@
 
 /* Keep the extra scroll area above the 24-hour plane. The sticky heads and
    drag handlers share the same offset. Extra filter/warning rows stay in flow. */
-.app:is(.full, .medium) .calendar-toolbar + :is(.day-scroll, .view-week:has(.week-canvas)) {
+.app:is(.full, .medium) .stage:has(> .calendar-toolbar + .day-scroll),
+.app:is(.full, .medium) .calendar-toolbar + .view-week:has(.week-canvas) {
   --underlap: var(--bar);
-  margin-top: calc(-1 * var(--underlap));
 }
-.app:is(.full, .medium) .calendar-toolbar::before {
+/* The toolbar controls keep their rims and shadows on the shared pane. */
+.app:is(.full, .medium) .calendar-toolbar:has(+ .day-scroll) {
+  --glass-filter: none;
+}
+.app:is(.phone, .pad) .stage:has(> .week-strip + .day-scroll) {
+  --underlap: var(--touch-size);
+}
+.week-strip:has(+ .day-scroll) {
+  z-index: 8;
+  border-color: transparent;
+}
+.day-scroll,
+.app:is(.full, .medium) .calendar-toolbar + .view-week:has(.week-canvas) {
+  margin-top: calc(-1 * var(--underlap, 0px));
+}
+/* Place a single full-width pane between the paper and both sets of controls.
+   The sticky grid still follows the scrollport, excluding its scrollbar. */
+.stage:has(> .day-scroll)::before {
+  content: '';
+  order: 1;
+  flex: none;
+  position: relative;
+  z-index: 7;
+  height: calc(var(--underlap, 0px) + var(--day-head));
+  margin-block: calc(-1 * var(--underlap, 0px)) calc(-1 * var(--day-head));
+  pointer-events: none;
+  box-shadow: 0 1px var(--divider);
+}
+.day-scroll {
+  order: 2;
+}
+.app:is(.full, .medium) .calendar-toolbar:not(:has(~ .day-scroll))::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -117,10 +148,19 @@
   background: color-mix(in srgb, var(--page) 66%, transparent);
   backdrop-filter: blur(16px);
 }
-.track-head,
+.stage:has(> .day-scroll)::before,
 .week-head {
   background: color-mix(in srgb, var(--page) 70%, transparent);
   backdrop-filter: blur(18px) saturate(125%);
+}
+/* Blend into the native resize edge or the compact week strip above. */
+.stage:has(> .day-scroll)::before {
+  background-image: linear-gradient(var(--page), transparent var(--space-4));
+}
+.app:is(.phone, .pad) .stage:has(> .day-scroll)::before {
+  /* Cover the subpixel filter fringe without changing the scroll geometry. */
+  box-shadow: 0 -1px var(--page), 0 1px var(--divider);
+  background-image: linear-gradient(var(--page), transparent var(--touch-size));
 }
 
 /* The knob grows around its own centre, independently of its checked offset. */
@@ -144,6 +184,7 @@
   .phone .stage:has(> .day-scroll)::after {
     content: '';
     position: absolute;
+    z-index: 7;
     inset: auto 0 0;
     height: var(--dock-space);
     pointer-events: none;
@@ -199,8 +240,8 @@
     --group-glass: light-dark(#fff, #343436);
     --rim: none;
   }
-  .app:is(.full, .medium) .calendar-toolbar::before,
-  .track-head,
+  .app:is(.full, .medium) .calendar-toolbar:not(:has(~ .day-scroll))::before,
+  .stage:has(> .day-scroll)::before,
   .week-head {
     background: var(--page);
     backdrop-filter: none;

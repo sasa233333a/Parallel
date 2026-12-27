@@ -8,6 +8,7 @@ import type { Focus } from './navigation.ts'
 import { usePageSwipe } from './usePageSwipe.ts'
 import {
   useCallback,
+  useEffect,
   useEffectEvent,
   useLayoutEffect,
   useMemo,
@@ -16,11 +17,13 @@ import {
 } from 'react'
 import { Check, ChevronRight, Clock3, Pause, UserRoundPlus, UsersRound } from 'lucide-react'
 import {
+  activityDuration,
   blocksFor,
   blockDuration,
   blockIds,
   displayBlocks,
   compactLanes,
+  laneWidthBucket,
   clock,
   slotDraft,
   spanText,
@@ -33,11 +36,11 @@ import {
   pad,
   rangesOf,
   timeAt,
-  timerText,
 } from './model.ts'
-import type { Block, Bundle } from './model.ts'
+import type { Block, Bundle, Timer } from './model.ts'
 import { useDesk } from './workspace.ts'
 import { Face } from './Avatar.tsx'
+import { ReactionCard } from './Reactions.tsx'
 import { errorMessage, partnerPresence, presenceText } from './sync.ts'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(lo, x), hi)
@@ -57,6 +60,46 @@ type Gesture = BlockDrag & {
   ready: boolean
   moved: boolean
   preview?: Preview
+}
+
+function TrackActivity({ timer }: { timer: Timer }) {
+  const { planner, now } = useDesk()
+  const [readAt, setReadAt] = useState(now)
+  // Only this label ticks. Re-read the calibrated clock on sync and after sleep.
+  useEffect(() => {
+    if (!timer.since) return
+    let id: number
+    const tick = () => {
+      window.clearTimeout(id)
+      if (document.visibilityState === 'hidden') return
+      const t = planner.now()
+      setReadAt(t)
+      const ms = elapsed(rangesOf(timer, t))
+      id = window.setTimeout(tick, 1000 - (ms % 1000) + 5)
+    }
+    tick()
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearTimeout(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [timer, planner, now])
+  const activity = timer.since ? '计时中' : '已暂停'
+  const Icon = timer.since ? Clock3 : Pause
+  const ms = elapsed(rangesOf(timer, readAt))
+  const duration = activityDuration(ms)
+  return (
+    <small
+      className="activity"
+      role="timer"
+      aria-label={activity + ' ' + duration}
+      title={activity + ' · ' + duration}
+    >
+      <span>{activity} · </span>
+      <Icon aria-hidden="true" />
+      <span className={ms >= 1000 * HOUR ? 'long-duration' : undefined}>{duration}</span>
+    </small>
+  )
 }
 
 function TrackHeader({ partner = false }: { partner?: boolean }) {
@@ -84,7 +127,6 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
     }
   }
   const timer = day === today && (!partner || presence !== 'unknown') ? focus : null
-  const duration = timer && timerText(elapsed(rangesOf(timer.value, now)))
   // A running timer survives closing every device. The calendar shows its
   // activity without treating it as proof that a device is connected.
   const timedAway = !!(partner && timer?.value.since && presence === 'offline')
@@ -95,7 +137,6 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
       : view.session
         ? '我的日程'
         : '本机日程'
-  const activity = timer?.value.since ? '计时中' : '已暂停'
   const badge = (
     <span className={'avatar' + (partner ? ' partner' : '') + (tap ? ' tapped' : '')}>
       <Face person={profile} />
@@ -132,14 +173,7 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
           {partner && timer && !timedAway && <span className="presence">{availability}</span>}
         </div>
         {timer && (partner || view.status !== 'offline') ? (
-          <small
-            className="activity"
-            aria-label={activity + ' ' + duration}
-            title={activity + ' · ' + duration}
-          >
-            <span>{activity} · </span>
-            {duration}
-          </small>
+          <TrackActivity timer={timer.value} />
         ) : (
           <small className={partner ? 'presence' : undefined}>{status}</small>
         )}
@@ -236,6 +270,7 @@ function Card({
   block,
   column,
   unit,
+  nowY,
   onOpen,
   active,
   primary,
@@ -243,6 +278,7 @@ function Card({
   block: Block
   column: Block[]
   unit: number
+  nowY: number | null
   onOpen: () => void
   active: boolean
   primary: boolean
@@ -258,6 +294,7 @@ function Card({
   const top = Math.min(a * unit + 1, 1440 * unit - 23)
   const timed = timerBox(block, column, day, now, unit)
   const height = timed?.style.height ?? Math.max(22, (b - a) * unit - 3)
+  const cardTop = timed?.style.top ?? top
   const short = height < 44
   const merged = (block.parts?.length ?? 0) > 1
   const both = isPlan && !!v.guest
@@ -290,8 +327,9 @@ function Card({
       : '实际记录'
   const attached = block.timerPlan && block.timerPlan.end > end
   const button = (
-    <button
+    <ReactionCard entry={entry} layout="day"
       type="button"
+      data-at-now={(nowY !== null && nowY >= cardTop && nowY <= cardTop + height) || undefined}
       data-block={entry.id}
       data-part={block.index}
       data-cat={v.cat}
@@ -341,7 +379,7 @@ function Card({
         <span className="card-detail comparison">原计划 {original}</span>
       )}
       {primary && entry.owner === me && <ResizeHandles block={block} />}
-    </button>
+    </ReactionCard>
   )
   return attached ? (
     <>
@@ -364,7 +402,7 @@ export function Timeline({
     mine = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const unit = prefs.height / 60
-  const [trackWidth, setTrackWidth] = useState(0)
+  const [trackWidth, setTrackWidth] = useState(laneWidthBucket(600))
   const [preview, setPreview] = useState<Preview | null>(null)
   const dragging = useRef<Gesture | null>(null),
     suppress = useRef(0)
@@ -447,7 +485,7 @@ export function Timeline({
     let space = visibleHeight(sc)
     const update = () => {
       const current = visibleHeight(sc)
-      setTrackWidth(col.clientWidth)
+      setTrackWidth(laneWidthBucket(col.clientWidth || 600))
       resize(space, current, sc.scrollTop)
       space = current
     }
@@ -571,6 +609,7 @@ export function Timeline({
       <Card
         key={block.entry.id + '-' + block.index}
         unit={unit}
+        nowY={showTime ? at * unit : null}
         block={block}
         column={primary ? own : theirs}
         active={preview?.id === block.entry.id}
@@ -661,7 +700,7 @@ export function Timeline({
               })
           }}
         >
-          {compactLanes(own, prefs.height, trackWidth || 600).map((b) => render(b, true))}
+          {compactLanes(own, prefs.height, trackWidth).map((b) => render(b, true))}
           {preview && (
             <div
               className="ghost"
@@ -679,7 +718,7 @@ export function Timeline({
         </div>
         {paired && (
           <div className="track their-track" aria-label="对方的时间线">
-            {compactLanes(theirs, prefs.height, trackWidth || 600).map((b) => render(b, false))}
+            {compactLanes(theirs, prefs.height, trackWidth).map((b) => render(b, false))}
           </div>
         )}
         {showTime && (

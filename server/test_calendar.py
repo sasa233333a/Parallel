@@ -193,6 +193,92 @@ class CalendarTests(unittest.TestCase):
             status,
         )
 
+    def test_reactions_do_not_write_calendar_or_reveal_private_targets(self):
+        a, b = self.a, self.b
+        self.link()
+        log = dict(kind="log", title="练琴", cat="study", ranges=[[plan["start"], plan["end"]]])
+        timer = dict(log, kind="timer", since=None)
+        task = dict(kind="task", title="读书", duration=30, cat="study")
+        start = self.exchange(a, self.op(), self.op(dict(log, hidden=True), "hidden"),
+                              self.op(timer, "clock"), self.op(task, "todo"))
+        self.assertNotIn("reactions", start)
+        initial = dict(id="plan-1", opId="first", target=start["results"][0]["rev"],
+                       emoji="👍", base=0)
+
+        def react(who, *ops, cursor=0, status=200, wait=False):
+            return self.request(who, "@changes", dict(
+                partner=(a if who is b else b)["account"]["id"], cursor=start["cursor"],
+                reactionCursor=cursor, reactionOps=ops, wait=wait), status=status)
+
+        for key in ("hidden", "clock", "todo", "unknown"):
+            rejected = react(b, dict(initial, id=key))
+            self.assertEqual(rejected["reactions"], dict(cursor=0, reset=True, changes=[],
+                             results=[dict(opId="first", error="unavailable")]))
+            self.assertEqual(rejected["changes"], [])
+        for bad in (dict(initial, emoji="text"), dict(initial, actor=a["account"]["id"]),
+                    dict(initial, value=None), dict(initial, target=False)):
+            react(b, bad, status=400)
+        first = react(b, initial)
+        self.assertEqual(first["changes"], [])
+        self.assertEqual(first["cursor"], start["cursor"])
+        self.assertEqual(first["reactions"]["changes"], [
+            dict(id="plan-1", emoji="👍", actor=b["account"]["id"], rev=1)])
+        self.assertEqual(react(b, initial)["reactions"], first["reactions"])
+        # A write between polls is visible immediately without an item revision.
+        peer = react(a, wait=True)
+        self.assertEqual(peer["waitMs"], 0)
+        self.assertEqual(peer["reactions"]["changes"], first["reactions"]["changes"])
+        self.assertEqual(react(a, dict(initial, emoji=None, base=1))["reactions"]["results"][0]["error"],
+                         "unavailable")
+        replace = dict(initial, base=1, opId="replace", emoji="🎉")
+        self.assertEqual(react(b, replace, cursor=1)["reactions"]["cursor"], 2)
+        self.assertEqual(react(b, initial, cursor=2)["reactions"]["results"][0]["error"], "changed")
+        self.assertEqual(self.exchange(a)["changes"], start["changes"])
+        self.assertEqual(self.exchange(b, previous=first)["changes"], [])
+        undo = dict(initial, base=2, opId="undo", emoji=None)
+        self.assertIsNone(react(b, undo, cursor=2)["reactions"]["changes"][0]["emoji"])
+        self.assertEqual(react(b, undo, cursor=3)["reactions"]["changes"], [])
+        # Restarting the service must preserve the withdrawal against a delayed retry.
+        store.initialize(self.server.data / "calendar.sqlite3")
+        replay = react(b, initial)["reactions"]
+        self.assertEqual(replay["cursor"], 3)
+        self.assertEqual(replay["results"], [dict(opId="first", error="changed")])
+        self.assertIsNone(replay["changes"][0]["emoji"])
+
+    def test_reactions_cleared_on_privacy_delete_and_repair(self):
+        a, b = self.a, self.b
+        self.link()
+        log = dict(kind="log", title="跑步", cat="health", ranges=[[plan["start"], plan["end"]]])
+        start = self.exchange(a, self.op(log), self.op(plan, "event"))
+        first, second = [r["rev"] for r in start["results"]]
+        edit = dict(id="plan-1", opId="log", emoji="‼️", base=0, target=first)
+        body = dict(reactionCursor=0, reactionOps=[edit, dict(edit, id="event", opId="plan", target=second)])
+        self.assertEqual(self.request(b, "@changes", body)["reactions"]["cursor"], 2)
+        store.initialize(self.server.data / "calendar.sqlite3")
+        self.assertEqual(len(self.request(a, "@changes", dict(reactionCursor=0))["reactions"]["changes"]), 2)
+        # An older client hides, deletes and restores between modern polls.
+        hidden = self.exchange(a, self.op(dict(log, hidden=True), base=first), self.op(None, "event", second))
+        restored = self.exchange(a, self.op(log, base=hidden["results"][0]["rev"]),
+                                 self.op(plan, "event", hidden["results"][1]["rev"]))
+        self.assertEqual(restored["changes"][-1]["value"], plan)
+        store.initialize(self.server.data / "calendar.sqlite3")
+        peer = self.request(b, "@changes", dict(cursor=start["cursor"], partner=a["account"]["id"],
+                                               reactionCursor=2))
+        self.assertTrue(peer["reactions"]["reset"])
+        self.assertEqual(peer["reactions"]["changes"], [])
+        self.assertEqual(self.request(b, "@changes", body)["reactions"]["changes"], [])
+        edit["target"] = restored["results"][0]["rev"]
+        self.assertEqual(len(self.request(b, "@changes", body)["reactions"]["changes"]), 1)
+        previous = dict(b)
+        b.update(self.request(b, "@leave", {}))
+        a.update(self.request(a, "auth/me"))
+        self.link()
+        self.request(previous, "@changes", body, status=403)
+        for who in (a, b):
+            state = self.request(who, "@changes", dict(reactionCursor=0))
+            self.assertEqual(state["reactions"]["changes"], [])
+            self.assertEqual(state["reactions"]["cursor"], 0)
+
     def test_canonical_timer_edges_and_duplicate_receipts(self):
         self.link()
         stop = store.now() - 2100  # a late pause must not cross the minute boundary

@@ -215,7 +215,7 @@ namespace DualLog
             // Resize only this process's invisible window. At fractional monitor DPI
             // a CSS viewport may round by one pixel, so measure the actual edges.
 #if FRAME_PREVIEW
-            int[] widths = { 1268, 1440, 1140, 1024, 900, 896, 756, 720, 660, 600, 540, 512, 392, 360 };
+            int[] widths = { 1268, 1440, 1140, 1024, 900, 899, 896, 756, 720, 660, 600, 540, 512, 392, 360 };
 #else
             int[] widths = { 1268, 900, 720, 540, 360 };
 #endif
@@ -224,6 +224,15 @@ namespace DualLog
                 int height = width == 540 || width == 1024 ? 420 : 740;
                 Size = new System.Drawing.Size(Width - browser.Width + (int)Math.Round(width * DpiScale),
                                                Height - browser.Height + (int)Math.Round(height * DpiScale));
+                // A second pass at the same size must not cycle the caption HWNDs
+                // through the front of the docked control stack.
+                bool reordered = false;
+                LayoutEventHandler watch = (s, e) => { if (e.AffectedProperty == "ChildIndex") reordered = true; };
+                Layout += watch;
+                try { PositionCaption(); }
+                finally { Layout -= watch; }
+                if (reordered || keys.Any(key => Controls.GetChildIndex(key) >= keys.Length))
+                    throw new InvalidOperationException("Caption z-order changed at " + width);
                 var max = keys[1].Bounds;
                 if (HitAt(1, 1) != TopEdge + 1 || HitAt(ClientSize.Width - 2, 1) != TopEdge + 2 ||
                     !browser.Region.IsVisible(browser.Width - 2, browser.Height - 2) ||
@@ -288,6 +297,13 @@ namespace DualLog
                   }
                   const date = app.querySelector('.date-button');
                   if (!date || box(date).width < 64 || date.scrollWidth > date.clientWidth + 1) bad.push('date');
+                  if (app.classList.contains('full') && box(app.querySelector('.stage')).width >= 806) {
+                    const picker = box(title.querySelector('.period-segment')), bar = box(title);
+                    if (Math.abs(picker.width - 210) > 1 ||
+                        Math.abs(picker.left + picker.right - bar.left - bar.right) > 2 ||
+                        box(date).right > picker.left || picker.right > box(title.querySelector('.date-controls')).left)
+                      bad.push('wide-picker');
+                  }
                   const timer = app.querySelector('.right .timer-panel');
                   if (timer) {
                     const rail = box(timer.parentElement), clock = box(timer), style = getComputedStyle(timer);
@@ -312,7 +328,7 @@ namespace DualLog
                     if (style.borderBottomStyle !== 'solid' || (tasks && style.borderBottom !==
                         getComputedStyle(tasks).borderTop)) bad.push('clock-separator:' + style.borderBottom);
                     if (!centered(box(digits)) || digits.scrollWidth > digits.clientWidth + 1) bad.push('clock-readout');
-                    const diameter = pill ? (innerHeight <= 720 ? 48 : 52) : 56;
+                    const diameter = pill ? (innerHeight <= 720 && !timer.hasAttribute('data-skin') ? 48 : 52) : 56;
                     if (!centered(play) || play.width !== play.height || play.width !== diameter ||
                         getComputedStyle(button).borderRadius !== '50%') bad.push('clock-action');
                   }
@@ -343,7 +359,7 @@ namespace DualLog
                 var radius = TimerDrawer.ControlRadius;
                 var inset = TimerDrawer.ControlInset;
                 // Inspector diameter is verified with the timer layout above.
-                var action = width >= 900 && height > 500 ? "null" : TimerDrawer.ActionSize.ToString();
+                var action = HasInspector ? "null" : TimerDrawer.ActionSize.ToString();
                 if (corners != "[" + action + "," + String.Join(",", new[] { TimerDrawer.ActionSize,
                     radius, radius - inset, inset, inset, TimerDrawer.SurfaceInset }) + "]")
                 {
@@ -363,11 +379,34 @@ namespace DualLog
                     Finish(6, "frame " + width + " " + result);
                     return;
                 }
+                if (width == 1268)
+                {
+                    SetSizing(true);
+                    try { await CheckDragRegions(core, "no-drag"); }
+                    finally { SetSizing(false); }
+                    await CheckDragRegions(core, "drag");
+                }
             }
             Size = size;
             await core.ExecuteScriptAsync("clearInterval(window.__qaPaint)");
             await Task.Delay(250);
             Console.WriteLine("Frame: " + widths.Length + " sizes, title, controls and native hit zones checked");
+        }
+
+        private static async Task CheckDragRegions(CoreWebView2 core, string expected)
+        {
+            const string script = @"(() => {
+              const region = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo).webkitAppRegion;
+              return [region('.brand'), region('.sidebar', '::before'), region('.toolbar'),
+                region('.right > .timer-panel'), region('.toolbar button')].join(',');
+            })()";
+            var target = "\"" + String.Join(",", new[] { expected, expected, expected, expected, "no-drag" }) + "\"";
+            for (int i = 0; i < 25; i++)
+            {
+                if (await core.ExecuteScriptAsync(script) == target) return;
+                await Task.Delay(40);
+            }
+            throw new InvalidOperationException("Window drag regions did not switch to " + expected);
         }
 
         private async Task CheckPage(CoreWebView2 core)

@@ -1,0 +1,270 @@
+.reaction-host {
+  --slot: 40px;
+  --disc: 30px;
+  position: relative;
+  container: response / inline-size;
+  min-width: 0;
+}
+.reaction-day,
+.reaction-week {
+  position: absolute;
+  z-index: 2;
+}
+.reaction-day.stacked {
+  --inset: 2px;
+}
+.reaction-week {
+  inset-inline: 0;
+  z-index: 1;
+  --slot: 23px;
+  --disc: 19px;
+}
+.reaction-day > .time-block {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.reaction-week > .week-event {
+  top: 0;
+  height: 100%;
+}
+.reaction-host > :is(.time-block, .agenda-line, .line),
+.reaction-host.reaction-week > .week-event.one-line {
+  padding-right: var(--slot);
+}
+.reaction-host.reaction-week > .week-event small {
+  display: block;
+  order: -1;
+  flex: none;
+  margin-right: calc(var(--slot) - 4px);
+  line-height: 18px;
+  min-height: 18px;
+  font-size: min(var(--text-caption-sm), 10.5px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reaction-host.reaction-week > .week-event:not(.one-line) b {
+  margin-top: 1px;
+}
+/* Keep the time readable on narrow phones even when the text container
+   shrinks below the calendar's normal detail threshold. */
+@container response (width >= 120px) and (width < 180px) {
+  .reaction-day .time-block .card-detail:not(.comparison) {
+    display: block;
+    font-size: min(var(--text-caption-sm), 11px);
+  }
+}
+:is(.agenda-line, .reaction-agenda) + .reaction-agenda,
+.reaction-agenda + .agenda-line,
+.group > :is(.line, .reaction-group) + .reaction-group,
+.group > .reaction-group + .line {
+  border-top: var(--rule);
+}
+.reaction-trigger,
+.reaction-received {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+  place-items: center;
+  width: var(--slot);
+  height: min(100%, var(--slot));
+  border-radius: var(--rad-pill);
+  color: var(--secondary);
+}
+.reaction-received {
+  pointer-events: none;
+}
+.reaction-week :is(.reaction-received, .reaction-trigger) {
+  height: 20px;
+}
+.reaction-trigger:focus-visible {
+  outline-offset: -2px;
+}
+.reaction-host .reaction-trigger > svg {
+  width: min(19px, var(--disc));
+  height: min(19px, var(--disc));
+}
+.reaction-glyph {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-weight: normal;
+}
+.reaction-glyph[data-emoji='🩷'],
+.reaction-glyph[data-emoji='‼️'],
+.reaction-glyph[data-emoji='✔️'] {
+  font-family: 'Arial', 'Segoe UI Symbol', sans-serif;
+  font-weight: 900;
+  color: light-dark(#e93f86, #ff69a6);
+}
+.reaction-glyph[data-emoji='‼️'] {
+  color: light-dark(#007fbe, #5ccfff);
+}
+.reaction-glyph[data-emoji='✔️'] {
+  color: light-dark(#418316, #a1d64c);
+}
+.reaction-glyph[data-emoji='🩷'] svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 1;
+}
+:is(.reaction-trigger, .reaction-received) .reaction-glyph {
+  width: min(var(--disc), 100%);
+  height: min(var(--disc), 100%);
+  font-size: calc(var(--disc) * 0.61);
+  background: light-dark(#deedff, #456183);
+  box-shadow: 0 0 0 1px var(--page);
+  border-radius: var(--rad-circle);
+}
+.reaction-received .reaction-glyph {
+  background: var(--page);
+  box-shadow: var(--thumb-shadow);
+}
+.reaction-author {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+  border-radius: var(--rad-circle);
+  color: var(--blue);
+  background: var(--page);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  box-shadow: var(--thumb-shadow);
+}
+.reaction-author img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reaction-received .reaction-author {
+  color: light-dark(#ad2059, #ff90bd);
+}
+.reaction-week .reaction-author,
+.reaction-host:has(.short) .reaction-author {
+  display: none;
+}
+.reaction-trigger[data-pending='true'] {
+  opacity: 0.72;
+}
+.reaction-host:has(.short, .one-line) :is(.reaction-trigger, .reaction-received) {
+  --disc: 19px;
+}
+@container response (width <= 102px) {
+  .reaction-author {
+    display: none;
+  }
+  .reaction-host > button,
+  .reaction-received {
+    --slot: 22px;
+    --disc: 18px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .reaction-host:not(:hover, :focus-within)
+    .reaction-trigger[data-selected='false'][aria-expanded='false'] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .reaction-trigger:hover {
+    color: var(--blue);
+  }
+}
+@media (any-pointer: coarse) {
+  .reaction-day,
+  .reaction-agenda,
+  .reaction-group {
+    --slot: var(--touch-size);
+  }
+  .reaction-host .reaction-trigger[data-selected='false'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.reaction-detail {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--touch-size);
+  background: var(--field-fill);
+  border-radius: var(--rad-group);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+  text-align: left;
+}
+button.reaction-detail {
+  color: var(--blue);
+}
+.reaction-detail .reaction-glyph {
+  font-size: var(--text-heading-lg);
+}
+.reaction-palette {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 350px;
+  height: auto;
+  padding: 5px clamp(0px, (100vw - 320px) / 2, 5px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--rad-pill);
+  background: light-dark(#fffffff5, #2b2c2ff5);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow);
+  color: var(--secondary);
+  scrollbar-width: none;
+  z-index: 100;
+}
+.reaction-palette:has(.reaction-more) {
+  border-radius: var(--rad-surface);
+}
+.reaction-quick,
+.reaction-more {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.reaction-more {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--rule);
+}
+.reaction-palette button {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: var(--touch-size);
+  border-radius: var(--rad-circle);
+  font-size: min(26px, 7vw);
+  outline-offset: -3px;
+}
+.reaction-palette button svg {
+  width: 0.94em;
+  height: 0.94em;
+}
+.reaction-palette button[aria-pressed='true'],
+.reaction-palette button[aria-expanded='true'] {
+  background-color: var(--selection);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 48%, transparent);
+}
+@media (hover: hover) {
+  .reaction-palette button:hover {
+    background-color: var(--field-fill);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .reaction-palette {
+    background: var(--rail);
+  }
+}

@@ -1348,7 +1348,7 @@
   height: 1px;
   background: var(--now);
   pointer-events: none;
-  z-index: 2;
+  z-index: 0;
   margin-top: -0.5px;
 }
 .week-now::before {

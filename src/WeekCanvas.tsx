@@ -25,6 +25,7 @@ import { holdDelay } from './navigation.ts'
 import type { Focus } from './navigation.ts'
 import { usePageSwipe } from './usePageSwipe.ts'
 import { errorMessage } from './sync.ts'
+import { ReactionCard } from './Reactions.tsx'
 
 type Preview = {
   date: string
@@ -361,12 +362,17 @@ export function WeekCanvas({
                           const { text, cls, style } = info(b)
                           const timed = timerBox(b, column, d, now, unit)
                           const cardHeight = timed?.style.height ?? box.height
+                          const cardTop = timed?.style.top ?? box.top
                           const { entry } = b
                           const v = entry.value
                           const merged = (b.parts?.length ?? 0) > 1
                           const attached = b.timerPlan && b.timerPlan.end > b.end
                           const event = (
-                            <button
+                            <ReactionCard entry={entry} layout="week"
+                              data-at-now={
+                                (d === today && current !== null && current >= cardTop &&
+                                  current <= cardTop + cardHeight) || undefined
+                              }
                               className={
                                 'week-event ' +
                                 cls +
@@ -396,7 +402,7 @@ export function WeekCanvas({
                                 <small>{merged ? b.parts!.length + ' 段' : clock(b.start)}</small>
                               )}
                               {mine && entry.owner === me && <ResizeHandles block={b} />}
-                            </button>
+                            </ReactionCard>
                           )
                           return (
                             <Fragment key={entry.id + '-' + b.index}>
