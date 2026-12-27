@@ -361,12 +361,17 @@ export function WeekCanvas({
                           const { text, cls, style } = info(b)
                           const timed = timerBox(b, column, d, now, unit)
                           const cardHeight = timed?.style.height ?? box.height
+                          const cardTop = timed?.style.top ?? box.top
                           const { entry } = b
                           const v = entry.value
                           const merged = (b.parts?.length ?? 0) > 1
                           const attached = b.timerPlan && b.timerPlan.end > b.end
                           const event = (
                             <button
+                              data-at-now={
+                                (d === today && current !== null && current >= cardTop &&
+                                  current <= cardTop + cardHeight) || undefined
+                              }
                               className={
                                 'week-event ' +
                                 cls +

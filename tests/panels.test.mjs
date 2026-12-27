@@ -24,6 +24,19 @@ function shared(selectors, properties) {
   }
 }
 
+test('current time stays below events and groups without taking input', () => {
+  const layer = (s) => Number(rules.filter((r) => r.selectors.includes(s))
+    .flatMap((r) => r.nodes.filter((d) => d.prop === 'z-index')).at(-1)?.value)
+  for (const [line, cards] of [
+    ['.now-line', ['.time-block', '.bundle']],
+    ['.week-now', ['.week-event', '.week-group']],
+  ]) {
+    shared([line], { 'pointer-events': 'none' })
+    for (const card of cards) assert.ok(layer(line) < layer(card), card)
+  }
+  shared([':is(.time-block, .week-event)[data-at-now]'], { '--event-base': 'var(--page)' })
+})
+
 test('flush desktop columns share insets and reserve one Windows caption', () => {
   for (const rule of rules) {
     for (const decl of rule.nodes) {
@@ -84,20 +97,41 @@ test('flush desktop columns share insets and reserve one Windows caption', () =>
   })
 })
 
-test('desktop timer actions keep one diameter per viewport across states', () => {
+test('the day glass spans the scroll gutter without filtering the sticky controls a second time', () => {
+  const pane = '.stage:has(> .day-scroll)::before'
+  shared([pane], {
+    height: 'calc(var(--underlap, 0px) + var(--day-head))',
+    'pointer-events': 'none',
+    'box-shadow': '0 1px var(--divider)',
+  })
+  shared(['.track-head'], { position: 'sticky', height: 'var(--day-head)' })
+  shared(['.day-scroll'], { 'scroll-padding-top': 'calc(var(--day-head) + var(--underlap, 0px))' })
+  const filters = rules.filter((r) =>
+    r.nodes.some((d) => d.prop === 'backdrop-filter' && d.value !== 'none'))
+  assert.equal(filters.filter((r) => r.selectors.includes(pane)).length, 1)
+  for (const r of filters)
+    for (const s of r.selectors) {
+      assert.doesNotMatch(s, /\.(track-head|my-head|partner-head|axis-label)\b/)
+      if (s.endsWith('.calendar-toolbar::before')) assert.fail('Toolbar glass must exclude day view')
+    }
+})
+
+test('desktop timer actions stay 52px across poses, with the classic short-screen exception', () => {
   const diameters = []
   for (const rule of rules) {
     for (const decl of rule.nodes) {
       if (decl.prop === '--timer-diameter') {
-        assert.equal(rule.selector, '.right > .timer-panel')
-        diameters.push([rule.parent.params, decl.value])
+        diameters.push([rule.selector, rule.parent.params, decl.value])
       }
       if (rule.selector.includes('.right') && /\.timer-(buttons|play|stop)/.test(rule.selector)
           && /^(width|height)$/.test(decl.prop) && !rule.selector.endsWith(' svg'))
         assert.equal(decl.value, 'var(--timer-diameter)', rule.selector)
     }
   }
-  assert.deepEqual(diameters, [[undefined, '52px'], ['(height <= 720px)', '48px']])
+  assert.deepEqual(diameters, [
+    ['.right > .timer-panel', undefined, '52px'],
+    ['.right > .timer-panel:not([data-skin])', '(height <= 720px)', '48px'],
+  ])
   shared(['.right .timer-buttons button'], { width: 'var(--timer-diameter)', height: 'var(--timer-diameter)' })
   shared(['.right .timer-buttons'], { height: 'var(--timer-diameter)', 'margin-top': '18px', '--spread': 'var(--space-4)' })
   shared(['.right .timer-copy'], { gap: '14px' })
