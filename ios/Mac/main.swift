@@ -4,13 +4,14 @@ import WebKit
 // Only this file and the three adjacent web assets are exposed to WebKit.
 // In particular, the native data file is outside the web view's read grant.
 @MainActor
-final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+final class CalendarApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     private let index = Bundle.main.resourceURL!.appendingPathComponent("Web/index.html")
     private let check = Acceptance.current
     private var window: NSWindow!
     private var web: WKWebView!
     private var storage: URL!
     private var appearanceObservation: NSKeyValueObservation?
+    private var lastChromeInsets: NSSize?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -47,11 +48,17 @@ final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         web.allowsMagnification = true
         web.underPageBackgroundColor = .windowBackgroundColor
 
-        // Standard, non-overlay title bar reserves the full traffic-light area.
+        // AppKit continues to own the frame, drag region and all three controls.
+        // Only the title text and the material above our background are hidden.
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1230, height: 740),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         window.title = "Parallel"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.delegate = self
         window.contentMinSize = NSSize(width: 560, height: 420)
         window.contentView = web
         window.isReleasedWhenClosed = false
@@ -87,6 +94,35 @@ final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func load() {
         web.loadFileURL(index, allowingReadAccessTo: index.deletingLastPathComponent())
     }
+
+    // The native content layout guide changes between systems and display modes.
+    // Measure in window points, not backing pixels, including the actual button row.
+    private func updateChrome() {
+        guard let window, let web, trusted(web.url) else { return }
+        let controls = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { window.standardWindowButton($0) }
+            .filter { !$0.isHidden }
+            .map { $0.convert($0.bounds, to: nil) }
+        let reserve = (controls.map(\.maxX).max() ?? 0) + 12
+        let title = max(0, window.frame.height - window.contentLayoutRect.maxY)
+        let height = max(title, window.frame.height - (controls.map(\.minY).min() ?? window.frame.height))
+        let insets = NSSize(width: ceil(reserve), height: ceil(height))
+        guard lastChromeInsets != insets else { return }
+        lastChromeInsets = insets
+        web.evaluateJavaScript("""
+        (() => {
+          const root = document.documentElement;
+          if (!root) return;
+          root.style.setProperty('--mac-title-height', '\(insets.height)px');
+          root.style.setProperty('--mac-controls-end', '\(insets.width)px');
+        })();
+        """, completionHandler: nil)
+    }
+
+    func windowDidResize(_ notification: Notification) { updateChrome() }
+    func windowDidEnterFullScreen(_ notification: Notification) { updateChrome() }
+    func windowDidExitFullScreen(_ notification: Notification) { updateChrome() }
+    func windowDidChangeBackingProperties(_ notification: Notification) { updateChrome() }
 
     private func trusted(_ url: URL?) -> Bool {
         guard let url, url.isFileURL, ["", "localhost"].contains(url.host ?? "") else { return false }
@@ -146,6 +182,8 @@ final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        lastChromeInsets = nil
+        updateChrome()
         guard let check else { return }
         check.start(window: window, web: web, reopen: showCalendar)
     }
@@ -200,6 +238,8 @@ final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let windows = menu("窗口")
         windows.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windows.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windows.addItem(withTitle: "进入全屏幕", action: #selector(NSWindow.toggleFullScreen(_:)),
+                        keyEquivalent: "f").keyEquivalentModifierMask = [.control, .command]
         windows.addItem(withTitle: "显示日历", action: #selector(showCalendar), keyEquivalent: "0").target = self
         NSApp.windowsMenu = windows
         NSApp.mainMenu = main

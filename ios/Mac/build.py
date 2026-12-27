@@ -57,8 +57,8 @@ def build(work):
         "CFBundleIdentifier": "local.parallel.pilot.mac",
         "CFBundleExecutable": "Parallel",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.1.0",
-        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "0.2.0",
+        "CFBundleVersion": "2",
         "CFBundleIconFile": "Parallel",
         "CFBundleDevelopmentRegion": "zh-Hans",
         "CFBundleInfoDictionaryVersion": "6.0",
@@ -92,17 +92,18 @@ def dimensions(path):
     return struct.unpack(">II", head[16:])
 
 
-def capture(state, directory, evidence):
+def capture(name, state, directory, evidence):
     theme = state["theme"]
-    web = directory / f"web-{theme}.png"
-    state["webPixels"] = dimensions(web)
-    print("WebKit snapshot", state["webPixels"], web.stat().st_size, "bytes", flush=True)
-    state["webContentCaptured"] = state["webPixels"][0] >= 560 and web.stat().st_size >= 15000
-    if state["webContentCaptured"]:
-        shutil.copyfile(web, evidence / web.name)
+    if name == theme:
+        web = directory / f"web-{theme}.png"
+        state["webPixels"] = dimensions(web)
+        print("WebKit snapshot", state["webPixels"], web.stat().st_size, "bytes", flush=True)
+        state["webContentCaptured"] = state["webPixels"][0] >= 560 and web.stat().st_size >= 15000
+        if state["webContentCaptured"]:
+            shutil.copyfile(web, evidence / web.name)
     # Capture only the NSWindow owned by this test process. A hosted session may
     # deny access to WindowServer. Never fall back to capturing the whole desktop.
-    image = directory / f"window-{theme}.png"
+    image = directory / f"window-{name}.png"
     window_id = state.pop("window")
     if not isinstance(window_id, int) or window_id <= 0:
         raise RuntimeError("Missing native window")
@@ -110,15 +111,15 @@ def capture(state, directory, evidence):
         subprocess.run(["/usr/sbin/screencapture", "-x", "-o", f"-l{window_id}", image],
                        check=True, timeout=6)
         width, height = dimensions(image)
-        if height <= state["contentHeight"] or width + 1 < state["contentWidth"] or image.stat().st_size < 15000:
+        if height + 1 < state["contentHeight"] or width + 1 < state["contentWidth"] or image.stat().st_size < 15000:
             raise ValueError("Window image is empty")
         state["windowPixels"] = (width, height)
         shutil.copyfile(image, evidence / image.name)
     except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as error:
         state["windowPixels"] = None
-        print(f"NSWindow capture unavailable ({type(error).__name__}). WebKit content saved.")
+        print(f"NSWindow capture unavailable for {name} ({type(error).__name__}).")
     finally:
-        (directory / f"{theme}.done").touch()
+        (directory / f"{name}.done").touch()
 
 
 def verify_data(directory, first):
@@ -139,21 +140,31 @@ def verify_data(directory, first):
 
 def exercise(binary, directory, run_id, first, evidence):
     phase, theme = ("first", "light") if first else ("restart", "dark")
-    ready = directory / f"{theme}.ready"
+    windows = {}
     with subprocess.Popen([binary, f"--check-{phase}", run_id]) as process:
         try:
-            end = time.monotonic() + 75
-            while not ready.is_file():
-                if process.poll() is not None:
-                    raise RuntimeError(f"Calendar quit before {phase} checks ({process.returncode})")
-                if time.monotonic() > end:
-                    raise RuntimeError(f"Timed out during {phase} checks")
-                time.sleep(0.1)
-            state = json.loads(ready.read_text(encoding="utf-8"))
-            capture(state, directory, evidence)
+            end = time.monotonic() + 120
+            for suffix in ("-editor", "-narrow", "-compact", "", "-inactive"):
+                name = theme + suffix
+                ready = directory / f"{name}.ready"
+                while not ready.is_file():
+                    if process.poll() is not None:
+                        raise RuntimeError(f"Calendar quit before {name} checks ({process.returncode})")
+                    if time.monotonic() > end:
+                        raise RuntimeError(f"Timed out during {name} checks")
+                    time.sleep(0.1)
+                state = json.loads(ready.read_text(encoding="utf-8"))
+                capture(name, state, directory, evidence)
+                if "fields" in state:
+                    state["fields"] = json.loads(state["fields"])
+                windows[name] = state
             if process.wait(timeout=18) != 0:
                 raise RuntimeError("Calendar did not exit cleanly")
             verify_data(directory, first)
+            state = windows.pop(theme)
+            state["otherWindows"] = windows
+            state["focusTransition"] = bool(state["key"] and state["active"] and
+                                            not windows[theme + "-inactive"]["key"])
             print(f"Passed Mac {phase}: {state}")
             return state
         finally:
@@ -172,9 +183,11 @@ def test(binary, work):
         report = {
             "arch": platform.machine(), "slices": ["arm64", "x86_64"],
             "macOS": platform.mac_ver()[0], "minimumSystem": VERSION,
-            "source": "AppKit + WKWebView", "driver": "DOM actions and native window methods",
+            "source": "AppKit + WKWebView", "version": "0.2.0 (2)",
+            "driver": "DOM actions, window-local mouse events and native window methods",
             "offline": "Bundled file URL, content rules, connect-src none", "runs": runs,
-            "checks": ["resize", "window controls", "close and reopen", "advance day",
+            "checks": ["resize at 840 and 620 pt", "window controls", "close and reopen", "advance day",
+                       "toolbar hit testing", "time fields and saved values", "full-size title bar",
                        "create and edit", "start and pause", "review", "cold restart",
                        "restored plan, paused timer and review", "resume and save two ranges"],
         }

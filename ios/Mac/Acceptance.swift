@@ -10,10 +10,11 @@ struct Acceptance {
 
     static var current: Acceptance? {
         let args = CommandLine.arguments
-        guard args.count == 3, ["--check-first", "--check-restart"].contains(args[1]),
-              let id = UUID(uuidString: args[2]) else { return nil }
+        guard args.count >= 3, let phase = args.dropLast().last,
+              ["--check-first", "--check-restart"].contains(phase),
+              let id = UUID(uuidString: args.last!) else { return nil }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("parallel-\(id.uuidString)")
-        return Acceptance(directory: directory, dark: args[1] == "--check-restart")
+        return Acceptance(directory: directory, dark: phase == "--check-restart")
     }
 
     static func fail(_ reason: String) -> Never {
@@ -34,21 +35,72 @@ struct Acceptance {
                         }
                     }
                 }
-                // The content view never intersects the three native buttons.
-                guard window.isVisible, window.styleMask.contains(.resizable),
-                      !window.styleMask.contains(.fullSizeContentView),
-                      window.frame.height > web.bounds.height else { Self.fail("window geometry") }
+                guard window.isVisible, window.isMovable, window.styleMask.contains(.resizable),
+                      window.styleMask.contains(.fullSizeContentView), window.titleVisibility == .hidden,
+                      window.titlebarAppearsTransparent, window.titlebarSeparatorStyle == .none,
+                      window.title == "Parallel", abs(window.frame.height-web.bounds.height) < 1
+                else { Self.fail("window geometry") }
+                var buttons: [[CGFloat]] = []
                 for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                    guard let button = window.standardWindowButton(kind), !button.isHidden else {
+                    guard let button = window.standardWindowButton(kind), !button.isHidden, button.isEnabled else {
                         Self.fail("window controls")
                     }
+                    let frame = button.convert(button.bounds, to: nil)
+                    buttons.append([frame.minX, window.frame.height - frame.maxY, frame.width, frame.height])
                 }
-                window.setContentSize(NSSize(width: 820, height: 640))
-                guard try await run("narrow") == "resized" else { Self.fail("resize") }
-                window.setContentSize(NSSize(width: 1230, height: 740))
-                window.center()
                 let theme = try await run(dark ? "restart" : "first")
                 guard theme == (dark ? "dark" : "light") else { Self.fail("appearance") }
+                @MainActor func shot(_ suffix: String, extra: [String: Any] = [:]) async throws {
+                    let name = theme + suffix
+                    let state: [String: Any] = [
+                        "window": window.windowNumber, "theme": theme, "scale": window.backingScaleFactor,
+                        "contentWidth": web.bounds.width, "contentHeight": web.bounds.height,
+                        "titleHeight": window.frame.height - window.contentLayoutRect.maxY,
+                        "active": NSApp.isActive, "key": window.isKeyWindow, "buttons": buttons,
+                        "fullSize": true, "movable": window.isMovable
+                    ]
+                    let json = try JSONSerialization.data(withJSONObject: state.merging(extra) { _, new in new })
+                    try json.write(to: directory.appendingPathComponent("\(name).ready"), options: .atomic)
+                    let done = directory.appendingPathComponent("\(name).done")
+                    for _ in 0..<300 {
+                        if FileManager.default.fileExists(atPath: done.path) { return }
+                        try await Task.sleep(nanoseconds: 100_000_000)
+                    }
+                    Self.fail("capture timeout")
+                }
+                @MainActor func toolbar() async throws -> [CGFloat] {
+                    let json = try await run("toolbar")
+                    let metrics = try JSONDecoder().decode([CGFloat].self, from: Data(json.utf8))
+                    guard metrics.count == 4, metrics[2] >= 10, metrics[3] > 40 else { Self.fail("title bounds") }
+                    return metrics
+                }
+                let center = try await toolbar()
+                let local = NSPoint(x: center[0], y: web.isFlipped ? center[1] : web.bounds.height - center[1])
+                let point = web.convert(local, to: nil)
+                guard let view = web.hitTest(web.convert(local, to: web.superview)),
+                      view === web || view.isDescendant(of: web) else { Self.fail("toolbar hit") }
+                // Send only to this window, without an accessibility or global event injection grant.
+                for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                            context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                        window.sendEvent(event)
+                    }
+                }
+                try await Task.sleep(nanoseconds: 900_000_000)
+                let method = try await run("check-click")
+                let fields = try await run("editor")
+                try await shot("-editor", extra: ["click": method, "fields": fields])
+                _ = try await run("dismiss")
+                window.setContentSize(NSSize(width: 840, height: 680))
+                guard try await run("narrow") == "resized" else { Self.fail("resize") }
+                try await shot("-narrow", extra: ["toolbar": try await toolbar()])
+                window.setContentSize(NSSize(width: 620, height: 550))
+                guard try await run("compact") == "compact" else { Self.fail("compact") }
+                try await shot("-compact", extra: ["toolbar": try await toolbar()])
+                window.setContentSize(NSSize(width: 1230, height: 740))
+                window.center()
+                try await Task.sleep(nanoseconds: 900_000_000)
                 // Take the content image while the original backing surface is active.
                 // AppKit may constrain the reopened window to a smaller virtual display.
                 let config = WKSnapshotConfiguration()
@@ -67,23 +119,12 @@ struct Acceptance {
                 try await Task.sleep(nanoseconds: 1_600_000_000)
                 guard window.isVisible, web.window === window else { Self.fail("reopen") }
                 guard try await run("reopened") == "ready" else { Self.fail("restored content") }
-                let state: [String: Any] = [
-                    "window": window.windowNumber, "theme": theme, "scale": window.backingScaleFactor,
-                    "contentWidth": web.bounds.width, "contentHeight": web.bounds.height,
-                    "titleHeight": window.frame.height - web.bounds.height,
-                    "resize": true, "reopen": true, "controls": true
-                ]
-                let json = try JSONSerialization.data(withJSONObject: state)
-                try json.write(to: directory.appendingPathComponent("\(theme).ready"), options: .atomic)
-                let done = directory.appendingPathComponent("\(theme).done")
-                for _ in 0..<150 {
-                    if FileManager.default.fileExists(atPath: done.path) {
-                        NSApp.terminate(nil)
-                        return
-                    }
-                    try await Task.sleep(nanoseconds: 100_000_000)
-                }
-                Self.fail("capture timeout")
+                try await shot("", extra: ["toolbar": try await toolbar(), "resize": true,
+                                           "reopen": true, "controls": true])
+                NSApp.deactivate()
+                try await Task.sleep(nanoseconds: 900_000_000)
+                try await shot("-inactive")
+                NSApp.terminate(nil)
             } catch {
                 let detail = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
                 Self.fail(detail ?? error.localizedDescription)

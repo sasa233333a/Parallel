@@ -17,6 +17,90 @@ final class ParallelUITests: XCTestCase {
         add(attachment)
     }
 
+    @MainActor
+    private func checkEditor(_ app: XCUIApplication) {
+        let add = app.buttons["新建日程"].firstMatch
+        guard add.waitForExistence(timeout: 10), add.isHittable else { return }
+        add.tap()
+        let title = app.textFields["名称"].firstMatch
+        let field = title.waitForExistence(timeout: 5) ? title : app.textFields.firstMatch
+        guard field.waitForExistence(timeout: 6), field.isHittable else { return }
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        let submit = app.buttons["添加"].firstMatch
+        let close = app.buttons["关闭"].firstMatch
+        func settle() { Thread.sleep(forTimeInterval: 1.3) }
+        func tapHeader() {
+            if close.exists && close.isHittable {
+                close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .withOffset(CGVector(dx: -85, dy: 0)).tap()
+            } else {
+                let heading = app.staticTexts["新建日程"].firstMatch
+                if heading.exists && heading.isHittable { heading.tap() }
+            }
+            settle()
+        }
+        if keyboard.waitForExistence(timeout: 8) {
+            Thread.sleep(forTimeInterval: 2.5)
+            capture("15-keyboard")
+            // Drag within the editor, never from the keyboard or home indicator.
+            if submit.exists && close.exists && keyboard.frame.width >= app.frame.width - 2 {
+                let bottom = min(keyboard.frame.minY, submit.frame.minY)
+                let top = close.frame.maxY
+                XCTAssertLessThanOrEqual(submit.frame.maxY, keyboard.frame.minY + 2)
+                XCTAssertGreaterThanOrEqual(field.frame.minY, top - 2)
+                if bottom - top > 96 {
+                    let origin = app.coordinate(withNormalizedOffset: .zero)
+                    let x = field.frame.midX
+                    let lower = origin.withOffset(CGVector(dx: x, dy: bottom - 22))
+                    let upper = origin.withOffset(CGVector(dx: x, dy: top + 22))
+                    lower.press(forDuration: 0.06, thenDragTo: upper)
+                    settle()
+                    if keyboard.exists {
+                        capture("16-keyboard-scroll")
+                        XCTAssertLessThanOrEqual(submit.frame.maxY, keyboard.frame.minY + 2)
+                        upper.press(forDuration: 0.06, thenDragTo: lower)
+                        settle()
+                    }
+                }
+            }
+            if keyboard.exists { tapHeader() }
+            if keyboard.exists {
+                let done = app.toolbars.buttons.matching(
+                    NSPredicate(format: "label IN %@", ["Done", "完成", "Dismiss Keyboard", "隐藏键盘"] as NSArray)
+                ).firstMatch
+                if done.exists && done.isHittable { done.tap(); settle() }
+            }
+            if keyboard.exists {
+                // Native interactive dismissal when WebKit keeps the title focused.
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let x = app.frame.midX
+                let start = origin.withOffset(CGVector(dx: x, dy: keyboard.frame.minY - 90))
+                let end = origin.withOffset(CGVector(dx: x, dy: app.frame.maxY - 56))
+                start.press(forDuration: 0.08, thenDragTo: end)
+                settle()
+            }
+            if !keyboard.exists && field.exists { capture("17-keyboard-closed") }
+        }
+        // WKWebView exposes the native controls under different AX types on
+        // different runtimes. Match their accessible names, not an AX type.
+        for (name, image) in [("开始日期", "18-date-picker"), ("开始时间", "19-time-picker")] {
+            let control = app.webViews.firstMatch.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            guard control.waitForExistence(timeout: 3) else { continue }
+            let frame = control.frame
+            guard !frame.isEmpty, app.frame.contains(frame) else { continue }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let outside = close.exists
+                ? origin.withOffset(CGVector(dx: close.frame.midX - 85, dy: close.frame.midY)) : nil
+            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            settle()
+            capture(image)
+            // The popover may hide the underlying controls from accessibility.
+            if let outside { outside.tap(); settle() } else { tapHeader() }
+        }
+    }
+
     // Use the test runner's device controls. An app cannot force a multitasking
     // iPad to rotate just by requesting a window geometry change.
     @MainActor
@@ -50,20 +134,7 @@ final class ParallelUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 1.5)
             if !alternate { capture("12-return") }
             XCTAssertLessThan(app.frame.width, app.frame.height)
-            if alternate {
-                let add = app.buttons["新建日程"].firstMatch
-                if add.exists && add.isHittable {
-                    add.tap()
-                    let field = app.textFields.firstMatch
-                    if field.waitForExistence(timeout: 6) && field.isHittable {
-                        field.tap()
-                        if app.keyboards.firstMatch.waitForExistence(timeout: 5) {
-                            Thread.sleep(forTimeInterval: 2.5)
-                            capture("15-keyboard")
-                        }
-                    }
-                }
-            }
+            if pad != alternate { checkEditor(app) }
             app.terminate()
         }
     }

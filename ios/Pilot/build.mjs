@@ -18,6 +18,7 @@ await build({
   plugins: [react()],
   resolve: {
     alias: [
+      { find: /^\.\/editorLayout\.ts$/, replacement: resolve('ios/Pilot/EditorLayout.tsx') },
       { find: /^\.\/sync\.ts$/, replacement: resolve('ios/Pilot/planner.ts') },
       { find: /^\.\/(Account\.tsx|ReleaseNotes\.tsx)$/, replacement: local },
       { find: /^\.\/(desktop|releasePage)\.ts$/, replacement: resolve('ios/Pilot/offline.ts') },

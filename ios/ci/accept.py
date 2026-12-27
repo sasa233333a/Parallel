@@ -75,7 +75,7 @@ PHASES = {
     "first": range(1, 7),
     "resume": range(7, 9),
     "restart": range(9, 11),
-    "alternate": range(13, 14),
+    "alternate": (13, 20, 21, 22, 23, 24),
 }
 
 
@@ -96,6 +96,21 @@ def verify_snapshot(data, phase):
         if not any(v["kind"] == "journal" and v["note"] == "整理了阅读笔记，明天继续。"
                    for v in values):
             raise RuntimeError("Missing saved review")
+    if phase == "alternate":
+        for kind, name, offset, times in [
+            ("plan", "跨日阅读", 2, ("23:10", "00:40")),
+            ("log", "跨日笔记", -2, ("23:20", "00:50")),
+        ]:
+            matches = [v for v in values if v["kind"] == kind and v["title"] == name]
+            if len(matches) != 1:
+                raise RuntimeError(f"Expected one edited {kind}, found {len(matches)}")
+            entry = matches[0]
+            span = (entry["start"], entry["end"]) if kind == "plan" else entry["ranges"][0]
+            saved = [datetime.fromtimestamp(t / 1000).strftime("%Y-%m-%d %H:%M") for t in span]
+            year = datetime.now().year + offset
+            if saved != [f"{year}-12-30 {times[0]}", f"{year}-12-31 {times[1]}"]:
+                raise RuntimeError(f"Wrong saved local dates or times for {kind}: {saved}")
+            print("Verified edited overnight", kind, saved, flush=True)
 
 
 def check_phase(family, udid, data, phase, theme, files):
@@ -156,7 +171,7 @@ def orientation(family, udid, build, output):
     try:
         run(*build, "-destination", f"platform=iOS Simulator,id={udid}",
             "-parallel-testing-enabled", "NO", "-only-testing:ParallelUITests/ParallelUITests/testSimulatorRotation",
-            "-resultBundlePath", result, "test-without-building", timeout=360)
+            "-resultBundlePath", result, "test-without-building", timeout=450)
     finally:
         if result.is_dir():
             run("xcrun", "xcresulttool", "export", "attachments", "--path", result, "--output-path", exported)
@@ -164,7 +179,10 @@ def orientation(family, udid, build, output):
             found = set()
             for test in manifest:
                 for item in test["attachments"]:
-                    match = re.search(r"parallel-(11-landscape|12-return|14-alt-landscape|15-keyboard)", json.dumps(item))
+                    match = re.search(
+                        r"parallel-(11-landscape|12-return|14-alt-landscape|15-keyboard|"
+                        r"16-keyboard-scroll|17-keyboard-closed|18-date-picker|19-time-picker)",
+                        json.dumps(item))
                     if not match:
                         continue
                     source = exported / Path(item["exportedFileName"]).name
@@ -177,10 +195,18 @@ def orientation(family, udid, build, output):
                     step = match.group(1)
                     print(family, step, w, h, flush=True)
                     (output / "screenshots" / f"{family}-{match.group(0)}.png").write_bytes(data)
-                    if step != "15-keyboard" and (w > h) == step.endswith("landscape"):
-                        found.add(step)
-            if len(found) != 3:
-                raise RuntimeError(f"Missing rotated captures for {family}: {found}")
+                    if (w > h) != step.endswith("landscape"):
+                        raise RuntimeError(f"Unexpected orientation for {family} {step}")
+                    found.add(step)
+            required = {"11-landscape", "12-return", "14-alt-landscape"}
+            if family == "iPhone":
+                required.update({"15-keyboard", "16-keyboard-scroll", "17-keyboard-closed"})
+            if required - found:
+                raise RuntimeError(f"Missing captures for {family}: {sorted(required - found)}")
+            for step in ["15-keyboard", "16-keyboard-scroll", "17-keyboard-closed",
+                         "18-date-picker", "19-time-picker"]:
+                if step not in found:
+                    print(f"{family} {step} unavailable in XCTest", flush=True)
 
 
 def exercise(family, device_type, runtime, bundle, output, build):

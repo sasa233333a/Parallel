@@ -28,7 +28,10 @@ struct SimulatorChecks {
                     try await perform("09-restored-review")
                     try await perform("10-restored-plan")
                 default:
-                    try await perform("13-alt-portrait")
+                    for step in ["13-alt-portrait", "20-cross-plan", "21-reopen-plan",
+                                 "22-cross-actual", "23-reopen-actual", "24-saved-actual"] {
+                        try await perform(step)
+                    }
                 }
                 try signal("complete")
             } catch {
@@ -91,6 +94,88 @@ struct SimulatorChecks {
         const journal = '整理了阅读笔记，明天继续。'
         const record = '.time-block[aria-label^="整理阅读笔记，"]'
         const current = () => get('.my-track')?.dataset.taskDay
+        const native = name => '.sheet .times input[aria-label="' + name + '"]'
+        const controls = ['开始日期', '开始时间', '结束日期', '结束时间']
+        const planName = '跨日阅读'
+        const actualName = '跨日笔记'
+        const card = name => '.time-block[aria-label^="' + name + '，"]'
+        const values = (actual, edited) => {
+          const year = new Date().getFullYear() + (actual ? -2 : 2)
+          return [year + '-12-30', actual ? '23:20' : '23:10', year + '-12-31',
+            actual ? (edited ? '00:50' : '00:45') : (edited ? '00:40' : '00:35')]
+        }
+        // Exercise the existing HTML inputs and React event handlers; no model
+        // or test storage shortcut. XCTest separately taps the system pickers.
+        const selectValue = async (name, value) => {
+          const input = await find(native(name))
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+          input.dispatchEvent(new Event('input', {bubbles: true}))
+          input.dispatchEvent(new Event('change', {bubbles: true}))
+          await pause(160)
+        }
+        let evidence = ''
+        const verifyFields = async (actual, edited) => {
+          const expected = values(actual, edited)
+          for (const [i, name] of controls.entries()) {
+            const field = await find(native(name))
+            const visible = field.closest('.pilot-field').querySelector('.pilot-value')
+            if (!field.validity.valid || field.value !== expected[i] ||
+                visible.textContent.trim() !== expected[i].replaceAll('-', '/'))
+              throw Error('Unexpected native or displayed value for ' + name)
+          }
+          const scroller = await find('.sheet-editor-scroll')
+          for (const field of [...controls.map(name => get(native(name))), get('.sheet [aria-label="备注"]')]) {
+            field.scrollIntoView({block:'center', behavior:'instant'})
+            await pause(100)
+            const rect = field.getBoundingClientRect()
+            const box = scroller.getBoundingClientRect()
+            if (rect.top < box.top - 1 || rect.bottom > box.bottom + 1)
+              throw Error('Editor field out of reach: ' + field.getAttribute('aria-label'))
+          }
+          scroller.scrollTop = 0
+          await pause(220)
+          const rows = [...document.querySelectorAll('.sheet .pilot-time-row')]
+          if (rows.length !== 2) throw Error('Expected both time rows')
+          const deltas = rows.map(row => {
+            const elements = ['.pilot-caption', '.pilot-field', '.pilot-value']
+              .flatMap(selector => [...row.querySelectorAll(selector)])
+            const centers = elements.map(el => {
+              const rect = el.getBoundingClientRect()
+              return (rect.top + rect.bottom) / 2
+            })
+            const fields = [...row.querySelectorAll('.pilot-field')]
+            const heights = fields.map(el => el.getBoundingClientRect().height)
+            const insets = fields.map(el => {
+              const box = el.getBoundingClientRect()
+              const text = el.querySelector('.pilot-value').getBoundingClientRect()
+              const left = text.left - box.left, right = box.right - text.right
+              if (Math.min(left, right) < 0 || Math.abs(left - right) > 2)
+                throw Error('Date control text overflow or alignment: ' + [left, right])
+              return [left, right]
+            })
+            const drift = Math.max(...centers) - Math.min(...centers)
+            if (elements.length !== 5 || heights[0] !== heights[1] || drift > 1 ||
+                row.scrollWidth > row.clientWidth + 1)
+              throw Error('Date control alignment: ' + drift)
+            return {height:heights[0], centerDelta:drift, insets}
+          })
+          evidence = ' ' + JSON.stringify({values:expected, rows:deltas})
+        }
+        const createSpan = async actual => {
+          await click('.tools [aria-label="新建日程"]')
+          await click('.sheet .segments button:' + (actual ? 'last-child' : 'first-child'))
+          await type(title, actual ? actualName : planName)
+          const expected = values(actual, false)
+          for (const [i, name] of controls.entries()) await selectValue(name, expected[i])
+          await verifyFields(actual, false)
+        }
+        const reopenSpan = async actual => {
+          await save()
+          await click(card(actual ? actualName : planName))
+          await verifyFields(actual, false)
+          await selectValue('结束时间', values(actual, true)[3])
+          await verifyFields(actual, true)
+        }
         await find('.app')
         if (location.protocol !== 'file:' || location.hash) throw Error('Expected bundled file')
         switch (step) {
@@ -164,6 +249,26 @@ struct SimulatorChecks {
             await pause(1900)
             break
           }
+          case '20-cross-plan':
+            await createSpan(false)
+            break
+          case '21-reopen-plan':
+            await reopenSpan(false)
+            break
+          case '22-cross-actual':
+            await save()
+            await find(card(planName))
+            await createSpan(true)
+            break
+          case '23-reopen-actual':
+            await reopenSpan(true)
+            break
+          case '24-saved-actual':
+            await save()
+            await find(card(actualName))
+            await click(home)
+            await find(record)
+            break
         }
         await pause(420)
         get('.toast [aria-label="关闭提示"]')?.click()
@@ -171,7 +276,7 @@ struct SimulatorChecks {
         await pause(600)
         if (get('.warning,.problem') || document.documentElement.scrollWidth > innerWidth + 1)
           throw Error('Unexpected overflow or warning at ' + step)
-        return document.documentElement.dataset.theme + ' ' + get('.app').className
+        return document.documentElement.dataset.theme + ' ' + get('.app').className + evidence
         """#
         let result: String = try await withCheckedThrowingContinuation { continuation in
             browser.callAsyncJavaScript(source, arguments: ["step": step], in: nil, in: .page) { result in

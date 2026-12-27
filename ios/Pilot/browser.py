@@ -36,7 +36,8 @@ def snap(page, case, name):
                        mode:document.querySelector('.app').className, bounds:{}, errors:[] }
       for (const selector of ['.toolbar','.tabs','.bottom','.timer-panel','.timer-buttons',
            '.timer-title','.sidebar','.right','.stage','.pad-rail','.sheet[open]','.picker-menu[open]',
-           '.calendar-settings','.day-scroll','.week-strip','.review-scroll','.page-content','.sheet-body']) {
+           '.calendar-settings','.day-scroll','.week-strip','.review-scroll','.page-content','.sheet-body',
+           '.sheet-editor-scroll','.sheet-editor-scroll ~ .form-actions']) {
         const el = document.querySelector(selector)
         if (!el || !el.clientWidth) continue
         const rect = dims(el)
@@ -57,6 +58,35 @@ def snap(page, case, name):
       const stage=report.bounds['.stage']
       if(stage[1]+1<parseFloat(getComputedStyle(root).getPropertyValue('--safe-t'))) report.errors.push('unsafe top')
       if (document.body.scrollWidth>innerWidth || root.scrollWidth>innerWidth) report.errors.push('page width')
+      report.rows = [...document.querySelectorAll('.pilot-time-row')].map(row => {
+        const fields = [...row.querySelectorAll('.pilot-field')]
+        const parts = [row.querySelector('.pilot-caption'), ...fields, ...row.querySelectorAll('.pilot-value')]
+        const centers = parts.map(e => e.getBoundingClientRect()).map(r => r.y + r.height / 2)
+        const drift = Math.max(...centers) - Math.min(...centers)
+        const heights = fields.map(e => e.getBoundingClientRect().height)
+        if (drift > 1 || heights[0] !== heights[1] || heights[0] < (root.dataset.mac ? 40 : 44))
+          report.errors.push('date row alignment')
+        for (const e of fields) {
+          const field = e.querySelector('input'), display = e.querySelector('.pilot-value')
+          const r = e.getBoundingClientRect(), v = display.getBoundingClientRect()
+          if (display.textContent !== field.value.replaceAll('-', '/') ||
+              Math.abs(v.left - r.left - (r.right - v.right)) > 1 || v.width > r.width - 6 ||
+              !field.getAttribute('aria-label') || field.offsetWidth < e.offsetWidth - 1)
+            report.errors.push('date/time presentation ' + field.type)
+        }
+        return {heights, drift}
+      })
+      const action = document.querySelector('.sheet-editor-scroll ~ .form-actions button[type=submit]')
+      if (action) {
+        const r = action.getBoundingClientRect()
+        if (!action.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
+          report.errors.push('covered submit')
+      }
+      if (root.dataset.mac) {
+        const logo = document.querySelector('.brand img')
+        if (logo && logo.offsetWidth && logo.getBoundingClientRect().left < 89) report.errors.push('Mac controls')
+        if (document.querySelector('.toolbar').getBoundingClientRect().top < 32) report.errors.push('drag area')
+      }
       if (document.querySelector('.warning,.problem')) report.errors.push('unexpected warning')
       return report
     }""")
@@ -109,15 +139,34 @@ def journey(context, case):
     field = page.get_by_label("名称", exact=True)
     field.fill("准备读书会")
     snap(page, case, "02-create")
-    if case in ("phone", "narrow", "tablet"):
-        keyboard = 245 if case == "narrow" else 320
-        page.evaluate("(n)=>document.documentElement.style.setProperty('--ios-keyboard',n+'px')", keyboard)
+    if case in ("phone", "narrow", "tablet", "landscape"):
+        keyboard = {"narrow": 245, "landscape": 205}.get(case, 320)
+        page.evaluate("""n=>{
+          document.documentElement.toggleAttribute('data-keyboard',true)
+          document.documentElement.style.setProperty('--ios-keyboard',n+'px')
+        }""", keyboard)
         page.locator(".title-input").evaluate("e=>e.scrollIntoView({block:'nearest'})")
         snap(page, case, "03-keyboard")
         assert page.locator(".sheet").evaluate("e=>e.getBoundingClientRect().bottom") <= page.viewport_size["height"] - keyboard + 1
         action = page.locator(".sheet .form-actions button[type=submit]").bounding_box()
         assert action["y"] + action["height"] <= page.viewport_size["height"] - keyboard + 1
-        page.evaluate("document.documentElement.style.removeProperty('--ios-keyboard')")
+        for name in ("名称", "开始日期", "开始时间", "结束日期", "结束时间", "备注"):
+            control = page.get_by_label(name, exact=True)
+            assert control.evaluate("""e=>{
+              e.scrollIntoView({block:'center',behavior:'instant'})
+              const r=e.getBoundingClientRect()
+              return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            }"""), name
+        snap(page, case, "03-scroll")
+        page.evaluate("""()=>{
+          document.documentElement.style.removeProperty('--ios-keyboard')
+          document.documentElement.removeAttribute('data-keyboard')
+        }""")
+        snap(page, case, "03-closed")
+    if case == "desktop":
+        for width, height in [(1230,677), (840,680), (620,550), (1440,920)]:
+            page.set_viewport_size({"width":width, "height":height})
+            snap(page, case, f"editor-{width}")
     press(page, "添加")
     first = page.locator('.time-block[aria-label^="准备读书会，"]')
     expect(first).to_be_visible()

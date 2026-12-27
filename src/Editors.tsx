@@ -32,6 +32,8 @@ import { spanText, draft, nextStart, blocksFor } from './model.ts'
 import { errorMessage } from './sync.ts'
 
 import { Sheet } from './Sheet.tsx'
+import { TimeInput, TimeRow } from './editorLayout.ts'
+import { iosPilot } from './edition.ts'
 import { CategoryPicker } from './Labels.tsx'
 export { Sheet } from './Sheet.tsx'
 
@@ -66,9 +68,9 @@ function TimeFields({
   const stamp = clock
   return (
     <div className="group times">
-      <label>
-        <span>开始</span>
-        <input
+      <TimeRow>
+        <span className="pilot-caption">开始</span>
+        <TimeInput
           aria-label="开始日期"
           type="date"
           min="2000-01-01"
@@ -81,7 +83,7 @@ function TimeFields({
             }
           }}
         />
-        <input
+        <TimeInput
           aria-label="开始时间"
           type="time"
           step={60}
@@ -93,10 +95,10 @@ function TimeFields({
             }
           }}
         />
-      </label>
-      <label>
-        <span>结束</span>
-        <input
+      </TimeRow>
+      <TimeRow>
+        <span className="pilot-caption">结束</span>
+        <TimeInput
           aria-label="结束日期"
           type="date"
           min="2000-01-01"
@@ -106,7 +108,7 @@ function TimeFields({
             if (e.target.value) change(start, timeAt(e.target.value, stamp(end)) + (end % MINUTE))
           }}
         />
-        <input
+        <TimeInput
           aria-label="结束时间"
           type="time"
           step={60}
@@ -115,7 +117,7 @@ function TimeFields({
             if (e.target.value) change(start, timeAt(iso(end), e.target.value))
           }}
         />
-      </label>
+      </TimeRow>
     </div>
   )
 }
@@ -433,9 +435,31 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
       setBusy(false)
     }
   }
-  return (
-    <Sheet title={title} close={close}>
-      <form className="form-stack" onSubmit={(e) => void save(e)}>
+  const secondaryActions = !deleting && base && !assigning && (
+    <div className="row bottom-options">
+      <button
+        type="button"
+        disabled={busy}
+        className="text-button danger"
+        onClick={() => setDeleting(true)}
+      >
+        <Trash2 />
+        {plan?.guest ? '取消共同安排' : item.kind === 'log' ? '删除整条记录' : '删除'}
+      </button>
+      {plan && !plan.guest && (
+        <button
+          type="button"
+          className="text-button"
+          disabled={busy}
+          onClick={(e) => void save(e, 'skip')}
+        >
+          {plan.skipped ? '恢复计划' : '跳过这次'}
+        </button>
+      )}
+    </div>
+  )
+  const fields = (
+    <>
         {!panel.entry && item.kind !== 'task' && !plan?.guest && !selection && (
           <Segments
             items={[
@@ -663,6 +687,17 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
           </div>
         )}
         <Failure message={error} />
+    </>
+  )
+  return (
+    <Sheet title={title} close={close}>
+      <form className="form-stack" onSubmit={(e) => void save(e)}>
+        {iosPilot ? (
+          <div className="form-stack sheet-editor-scroll">
+            {fields}
+            {secondaryActions}
+          </div>
+        ) : fields}
         {!deleting ? (
           <>
             <div className="form-actions">
@@ -728,29 +763,7 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
                 {assigning ? '加入日程' : base ? '保存' : plan?.guest ? '发出邀请' : '添加'}
               </button>
             </div>
-            {base && !assigning && (
-              <div className="row bottom-options">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="text-button danger"
-                  onClick={() => setDeleting(true)}
-                >
-                  <Trash2 />
-                  {plan?.guest ? '取消共同安排' : item.kind === 'log' ? '删除整条记录' : '删除'}
-                </button>
-                {plan && !plan.guest && (
-                  <button
-                    type="button"
-                    className="text-button"
-                    disabled={busy}
-                    onClick={(e) => void save(e, 'skip')}
-                  >
-                    {plan.skipped ? '恢复计划' : '跳过这次'}
-                  </button>
-                )}
-              </div>
-            )}
+            {!iosPilot && secondaryActions}
           </>
         ) : (
           <div className="form-actions">

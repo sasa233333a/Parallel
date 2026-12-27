@@ -36,6 +36,70 @@ async function _verify(stage) {
   await find('.app')
   if (document.documentElement.dataset.mac !== 'true' || location.protocol !== 'file:')
     throw new Error('Expected bundled Mac content')
+  const dates = () => {
+    const fields = [...document.querySelectorAll('.sheet[open] .times .pilot-field')]
+    if (fields.length !== 4) throw new Error('Missing start or end controls')
+    const metrics = fields.map((field) => {
+      const input = field.querySelector('input')
+      const text = field.querySelector('.pilot-value')
+      const value = text.textContent.trim()
+      const raw = input.value
+      if (!raw || value !== (input.type === 'time' ? raw.slice(0, 5) : raw.replaceAll('-', '/')))
+        throw new Error('Date or time presentation')
+      const box = field.getBoundingClientRect()
+      const label = field.closest('.pilot-time-row').querySelector('.pilot-caption').getBoundingClientRect()
+      const labelDelta = label.y + label.height / 2 - box.y - box.height / 2
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const glyph = range.getBoundingClientRect()
+      const offset = glyph.y + glyph.height / 2 - box.y - box.height / 2
+      const horizontal = glyph.x + glyph.width / 2 - box.x - box.width / 2
+      if (glyph.width > box.width + 1 || glyph.height > box.height + 1 || Math.abs(labelDelta) > 1 ||
+          Math.abs(offset) > 3 || Math.abs(horizontal) > 2) throw new Error('Date or time centering')
+      return { height: box.height, center: box.y + box.height / 2, raw, value,
+               offset: Math.round(offset * 10) / 10, labelDelta, horizontal }
+    })
+    for (const i of [0,2]) {
+      if (Math.abs(metrics[i].height - metrics[i+1].height) > 1 ||
+          Math.abs(metrics[i].center - metrics[i+1].center) > 1) throw new Error('Date row alignment')
+    }
+    return JSON.stringify(metrics)
+  }
+  if (stage === 'check-click') {
+    if (get('.sheet[open]')) return 'NSWindow.sendEvent'
+    await click('.tools [aria-label="新建日程"]')
+    return 'DOM after native hit test'
+  }
+  if (stage === 'editor') {
+    await find('.sheet[open] .times input')
+    await pause(350)
+    return dates()
+  }
+  if (stage === 'dismiss') {
+    await click('.sheet[open] [aria-label="关闭"]')
+    await until('editor dismissed', () => !get('dialog[open]'))
+    return 'closed'
+  }
+  if (stage === 'toolbar') {
+    const field = await find('.tools [aria-label="新建日程"]')
+    await pause(400)
+    const rect = field.getBoundingClientRect()
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+    const style = getComputedStyle(document.documentElement)
+    const top = parseFloat(style.getPropertyValue('--mac-title-height'))
+    const end = parseFloat(style.getPropertyValue('--mac-controls-end'))
+    const logo = [...document.querySelectorAll('.brand')].find(e => e.offsetWidth)?.querySelector('img')
+    const icon = logo?.getBoundingClientRect()
+    if (!Number.isFinite(top) || !Number.isFinite(end) || (icon && icon.top < top && icon.left < end - 1))
+      throw new Error('Traffic lights overlap')
+    if (rect.top < top - 1 || !field.contains(document.elementFromPoint(x, y)) ||
+        document.documentElement.scrollWidth > innerWidth + 1) throw new Error('Blocked toolbar')
+    return JSON.stringify([x, y, top, end])
+  }
+  if (stage === 'compact') {
+    await until('compact window', () => innerWidth < 660 && get('.stage'))
+    return 'compact'
+  }
   if (stage === 'reopened') {
     await find('.stage .my-track')
     await find('.timer-play')
@@ -67,9 +131,14 @@ async function _verify(stage) {
     await until('next day', () => currentDay() && currentDay() !== date)
     key('n')
     await type('.sheet .title-input', '阅读计划')
+    await type('.times [aria-label="开始时间"]', '09:15')
+    await type('.times [aria-label="结束时间"]', '10:30')
+    dates()
     await save()
     await click(card('阅读计划'))
     await type('.sheet .title-input', revised)
+    const saved = JSON.parse(dates())
+    if (saved[1].raw !== '09:15' || saved[3].raw !== '10:30') throw new Error('Time persistence')
     await save()
     await find(card(revised))
     await click('.date-controls .today')
