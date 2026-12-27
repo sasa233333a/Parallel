@@ -196,14 +196,23 @@ def exercise(family, device_type, runtime, bundle, output, build):
         files.mkdir(exist_ok=True)
         theme = "dark" if family == "iPad" else "light"
         run("xcrun", "simctl", "ui", udid, "appearance", theme)
+        failures = []
         try:
             for phase in PHASES:
                 if phase == "alternate":
                     theme = "light" if theme == "dark" else "dark"
                     run("xcrun", "simctl", "ui", udid, "appearance", theme)
                 check_phase(family, udid, data, phase, theme, files)
-        finally:
+        except Exception as error:
+            print(f"{family} offline interaction failed: {error}", file=sys.stderr)
+            failures.append("offline interaction")
+        try:
             orientation(family, udid, build, output)
+        except Exception as error:
+            print(f"{family} rotation failed: {error}", file=sys.stderr)
+            failures.append("rotation")
+        if failures:
+            raise RuntimeError(", ".join(failures))
     finally:
         subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False, timeout=45)
         run("xcrun", "simctl", "delete", udid)
