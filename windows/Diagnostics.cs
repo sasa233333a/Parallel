@@ -256,12 +256,16 @@ namespace DualLog
                     (width == 1440 || width == 756 || width == 392 ? "dark" : "light") + "';" +
                     "window.dispatchEvent(new Event('resize'))");
                 await Task.Delay(180);
+                var captionColor = keys[0].BackColor;
+                if (keys.Any(key => key.BackColor != captionColor))
+                    throw new InvalidOperationException("Caption key colors disagree");
                 string result = await core.ExecuteScriptAsync(@"(() => {
                   const app = document.querySelector('.app'), title = app.querySelector('.toolbar');
                   const box = el => el.getBoundingClientRect();
                   const bad = [];
                   const controls = [...app.querySelectorAll('.toolbar button,.timer-panel button,.right .counter,.brand,.period-segment button,.period-switch .step')].filter(el => box(el).width);
                   for (const el of controls) {
+                    if (el.disabled && el.getAttribute('aria-hidden') === 'true') continue;
                     const r = box(el);
                     if (r.top * devicePixelRatio < KEYHEIGHT - 1 && r.right * devicePixelRatio > KEYLEFT + 1) bad.push((el.className || el.textContent) + ':caption');
                     if (r.left < -1 || r.right > innerWidth + 1) bad.push(el.className + ':width');
@@ -269,6 +273,19 @@ namespace DualLog
                     if (el.matches('button') && !el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2))) bad.push(el.className + ':covered');
                   }
                   if (getComputedStyle(title).webkitAppRegion !== 'drag') bad.push('drag-missing');
+                  const inspector = app.querySelector('.right');
+                  if (getComputedStyle(inspector || document.body).backgroundColor !== 'KEYCOLOR')
+                    bad.push('caption-color');
+                  for (const panel of app.querySelectorAll('.sidebar,.right')) {
+                    const r = box(panel), style = getComputedStyle(panel);
+                    const head = box(panel.querySelector('.brand,.timer-title'));
+                    const side = panel === inspector ? innerWidth - r.right : r.left;
+                    if (Math.abs(side) > 1 || r.top !== 0 || Math.abs(innerHeight - r.bottom) > 1 ||
+                        style.borderRadius !== '0px' || style.boxShadow !== 'none' ||
+                        style.paddingInline !== '16px' || head.top !== (panel === inspector ? 40 : 16) ||
+                        head.height !== 28 ||
+                        style.backgroundColor !== 'KEYCOLOR') bad.push(panel.className + ':split');
+                  }
                   const date = app.querySelector('.date-button');
                   if (!date || box(date).width < 64 || date.scrollWidth > date.clientWidth + 1) bad.push('date');
                   const timer = app.querySelector('.right .timer-panel');
@@ -277,18 +294,31 @@ namespace DualLog
                     const button = timer.querySelector('.timer-play'), play = box(button);
                     const digits = timer.querySelector('.counter');
                     const centered = r => Math.abs((r.left + r.right - rail.left - rail.right) / 2) < 1;
-                    if (clock.height < rail.height * .26 - 1 || clock.height > rail.height * .32 + 1) bad.push('clock-height');
+                    // An older cached page still has the variable-height timer.
+                    const pill = timer.querySelector('.timer-title .recording');
+                    if (pill) {
+                      const link = box(timer.querySelector('.timer-title')), readout = box(digits);
+                      const discard = box(timer.querySelector('.timer-discard'));
+                      if (Math.abs(readout.top - link.bottom - 14) > .1 ||
+                          Math.abs(play.top - readout.bottom - 18) > .1 ||
+                          Math.abs(discard.top - play.bottom - 8) > .1 || discard.height !== 22 ||
+                          Math.abs(clock.bottom - discard.bottom - parseFloat(style.borderBottomWidth)) > .1)
+                        bad.push('clock-spacing');
+                    } else if (clock.height < rail.height * .26 - 1 || clock.height > rail.height * .32 + 1)
+                      bad.push('clock-height');
                     const tasks = app.querySelector('.sidebar .tasks');
                     if (style.backgroundImage !== 'none' || style.boxShadow !== 'none' ||
                         !centered(clock) || Math.abs(clock.top - rail.top) > 1) bad.push('clock-surface');
                     if (style.borderBottomStyle !== 'solid' || (tasks && style.borderBottom !==
                         getComputedStyle(tasks).borderTop)) bad.push('clock-separator:' + style.borderBottom);
                     if (!centered(box(digits)) || digits.scrollWidth > digits.clientWidth + 1) bad.push('clock-readout');
-                    if (!centered(play) || play.width !== play.height || play.width !== 56 ||
+                    const diameter = pill ? (innerHeight <= 720 ? 48 : 52) : 56;
+                    if (!centered(play) || play.width !== play.height || play.width !== diameter ||
                         getComputedStyle(button).borderRadius !== '50%') bad.push('clock-action');
                   }
                   return bad;
-                })()".Replace("KEYLEFT", keys[0].Left.ToString()).Replace("KEYHEIGHT", max.Height.ToString()));
+                })()".Replace("KEYLEFT", keys[0].Left.ToString()).Replace("KEYHEIGHT", max.Height.ToString())
+                    .Replace("KEYCOLOR", String.Format("rgb({0}, {1}, {2})", captionColor.R, captionColor.G, captionColor.B)));
 #if FRAME_PREVIEW
                 // Compare rendered CSS values with the same logical dimensions
                 // used for the native drawer, including the touch-sized picker.
@@ -305,14 +335,16 @@ namespace DualLog
                       if (style.borderRadius !== '50%' || box.width !== box.height) return -1;
                       return box.width - 2 * parseFloat(style.borderLeftWidth);
                     };
-                    return [diameter(play), diameter(document.querySelector('.tools .create')), px(segment, shell),
+                    return [play.closest('.right') ? null : diameter(play), diameter(document.querySelector('.tools .create')), px(segment, shell),
                         px(segment, '::before'), parseFloat(inner.left),
                         parseFloat(inner.top) - (shell ? parseFloat(getComputedStyle(segment, shell).top) : 0),
                         parseFloat(root.getPropertyValue('--surface-inset'))];
                 })()");
                 var radius = TimerDrawer.ControlRadius;
                 var inset = TimerDrawer.ControlInset;
-                if (corners != "[" + String.Join(",", new[] { width >= 900 && height > 500 ? 56 : TimerDrawer.ActionSize, TimerDrawer.ActionSize,
+                // Inspector diameter is verified with the timer layout above.
+                var action = width >= 900 && height > 500 ? "null" : TimerDrawer.ActionSize.ToString();
+                if (corners != "[" + action + "," + String.Join(",", new[] { TimerDrawer.ActionSize,
                     radius, radius - inset, inset, inset, TimerDrawer.SurfaceInset }) + "]")
                 {
                     Console.WriteLine("Unexpected button geometry " + width + " " + corners);

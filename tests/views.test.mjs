@@ -462,9 +462,11 @@ test('the local stopwatch ticks on elapsed seconds, catching up without writes a
   }
   const seen = await mount('day', { timer: true, extra: { timer, planner: { now: () => time } } })
   assert.equal(find('.counter').textContent, '00:00:59')
-  assert.equal(find('.timer-status').textContent, '10:58 开始')
+  assert.match(find('.timer-title').title, /^10:58 开始/)
+  assert.equal(all('.timer-status').length, 0)
+  assert.equal(all('.timer-title .recording').length, 1)
   assert.equal(find('.timer-panel').dataset.cat, 'study')
-  assert.equal(find('.timer-name').textContent, '复习功课')
+  assert.equal(find('.timer-name').textContent, '正在计时 · 复习功课')
   assert.ok(next.delay >= 250 && next.delay < 300)
   time += next.delay
   await act(async () => next.fn())
@@ -474,10 +476,19 @@ test('the local stopwatch ticks on elapsed seconds, catching up without writes a
   assert.equal(find('.counter').textContent, '00:02:13')
   assert.deepEqual(seen.commits, [])
 })
+test('an unassigned running clock can open the link picker without interrupting the timer', async () => {
+  const timer = { id: 't1', owner: 'me', value: startTimer(undefined, now - 5000) }
+  const seen = await mount('day', { timer: true, extra: { timer } })
+  assert.equal(find('.timer-name').textContent, '正在计时 · 关联事项')
+  await click(find('.timer-title'))
+  assert.deepEqual(seen.panels, [{ type: 'timerLink', timerId: timer.id }])
+  assert.deepEqual(seen.commits, [])
+})
 test('the clock asks before discarding and does not pause the timer', async () => {
   const timer = { id: 't1', owner: 'me', value: startTimer(appointment, now - 5000) }
   const seen = await mount('month', { timer: true, extra: { timer } })
-  assert.equal(find('.timer-discard').textContent, '放弃')
+  assert.equal(find('.timer-discard').textContent, '放弃本次计时')
+  assert.equal(find('.timer-name').textContent, '正在计时 · 阅读')
   await click(find('.timer-discard'))
   assert.deepEqual(seen.panels, [{ type: 'finish', timer, confirmDiscard: true }])
   assert.deepEqual(seen.commits, [])
@@ -511,7 +522,8 @@ test('paused timer keeps resume and finish available', async () => {
   }
   const seen = await mount('year', { timer: true, extra: { timer } })
   assert.equal(find('.counter').textContent, '00:00:05')
-  assert.equal(find('.timer-status').textContent, '已暂停')
+  assert.equal(find('.timer-name').textContent, '已暂停 · 复习功课')
+  assert.equal(find('.timer-title').getAttribute('aria-label'), '已暂停 · 复习功课')
   assert.equal(find('.timer-play').getAttribute('aria-label'), '继续')
   await click(find('.timer-stop'))
   assert.equal(seen.panels[0]?.type, 'finish')
@@ -1409,6 +1421,14 @@ const timerTask = {
 test('main timer separates free play from choosing an item', async () => {
   const starts = []
   const seen = await mount('day', { timer: true, extra: { start: (row) => starts.push(row) } })
+  // Idle slots preserve the running layout without exposing inactive actions.
+  assert.equal(find('.timer-name').textContent, '关联事项')
+  assert.equal(all('.timer-status').length, 0)
+  for (const selector of ['.timer-stop', '.timer-discard']) {
+    const slot = find(selector)
+    assert.equal(slot.getAttribute('aria-hidden'), 'true')
+    assert.equal(slot.disabled, true)
+  }
   await click(find('button.timer-title'))
   assert.equal(seen.panels[0].type, 'timerLink')
   assert.equal(starts.length, 0)

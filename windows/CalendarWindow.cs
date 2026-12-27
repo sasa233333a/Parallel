@@ -51,7 +51,8 @@ namespace DualLog
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Microsoft YaHei UI", 10);
             ShowInTaskbar = !check;
-            StartPosition = FormStartPosition.CenterScreen;
+            StartPosition = check ? FormStartPosition.Manual : FormStartPosition.CenterScreen;
+            if (check) Location = new Point(-20000, -20000);
             AutoScaleMode = AutoScaleMode.None;
             var room = Screen.PrimaryScreen.WorkingArea;
             float scale;
@@ -182,7 +183,8 @@ namespace DualLog
         {
             dark = night;
             if (drawer != null) drawer.SetTheme(night);
-            BackColor = cover.BackColor = night ? Color.FromArgb(24, 25, 28) : Color.White;
+            BackColor = cover.BackColor = night ? Color.FromArgb(24, 24, 26) : Color.White;
+            if (browser != null && !browser.IsDisposed) browser.DefaultBackgroundColor = BackColor;
             localAction.ForeColor = night ? Color.FromArgb(104, 176, 255) : Color.FromArgb(6, 103, 213);
             message.ForeColor = night ? Color.WhiteSmoke : Color.FromArgb(35, 35, 38);
             PositionCaption();

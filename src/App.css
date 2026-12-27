@@ -59,10 +59,17 @@
 .sidebar,
 .right {
   container-type: inline-size;
-  margin: var(--panel-gap);
+  margin: 0;
   padding: var(--panel-pad-top) var(--panel-pad-x) var(--panel-pad-bottom);
-  border-radius: var(--rad-surface);
+  border-radius: 0;
+  background: var(--rail-base);
   overflow: hidden;
+}
+.sidebar {
+  border-right: var(--rule);
+}
+.right {
+  border-left: var(--rule);
 }
 /* Let native scrollbars occupy the inset without narrowing just the scrolling rows. */
 .sidebar-body,
@@ -1099,32 +1106,30 @@
   }
 }
 .timer-panel {
+  --timer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--space-2);
 }
-/* Leave the inspector material exposed all the way to the review separator. */
+/* Size the inspector by its contents. Only the review below it scrolls. */
 .right > .timer-panel {
-  /* Extend the drag surface to the rim. Only the inner rows share spare height. */
-  container: clock / size;
-  --panel-height: calc(100% + var(--panel-pad-top) + var(--panel-pad-bottom));
-  --clock-size: clamp(30px, 25cqh - 4px, 58px);
-  --clock-gap: clamp(4px, 13cqh - 20px, 22px);
-  flex: 0 0 clamp(var(--panel-height) * 0.3, 302px, var(--panel-height) * 0.32);
-  min-height: calc(105px + var(--panel-pad-top) + var(--panel-section-gap));
+  --clock-size: 46px;
+  --timer-diameter: 52px;
+  --timer-blue: light-dark(#007aff, #0a84ff);
+  --timer-red: light-dark(#ff3b30, #ff453a);
+  flex: none;
+  flex-direction: column;
   margin-top: calc(-1 * var(--panel-pad-top));
-  padding-block: var(--panel-pad-top) var(--panel-section-gap);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 1fr;
-  align-content: start;
-  justify-items: center;
+  padding-top: var(--panel-pad-top);
   gap: 0;
   border-bottom: var(--rule);
 }
-.right .timer-panel > * {
-  grid-column: 1 / -1;
+@media (height <= 720px) {
+  .right > .timer-panel {
+    --clock-size: 40px;
+    --timer-diameter: 48px;
+  }
 }
 .timer-copy {
   min-width: 0;
@@ -1133,13 +1138,13 @@
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  align-self: stretch;
   align-items: center;
   width: 100%;
-  margin-bottom: var(--clock-gap);
+  gap: 14px;
 }
 .right .counter {
-  margin-block: auto;
+  line-height: 1.04;
+  letter-spacing: -0.042em;
 }
 .timer-title {
   min-height: var(--touch-size);
@@ -1149,15 +1154,23 @@
   line-height: 1.35;
 }
 .right .timer-title {
-  min-height: var(--panel-header-height);
-  padding-inline: var(--space-2);
+  height: var(--panel-header-height);
+  min-height: 28px;
+  max-width: 100%;
+  padding-inline: 11px;
+  border-radius: var(--rad-pill);
   gap: 6px;
-  color: var(--secondary);
+  color: var(--ink2);
+  font-size: var(--text-footnote);
+  background: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 8%));
+  box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 18%)),
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 14%));
 }
-.right .timer-title:has(.tag-dot) {
-  color: var(--ink);
+.right .timer-title:active:enabled {
+  transform: scale(0.97);
 }
 .right .timer-title svg {
+  flex: none;
   color: var(--quiet);
   width: 13px;
   height: 13px;
@@ -1169,14 +1182,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.timer-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--secondary);
-  font-size: var(--text-caption);
-  line-height: 1.35;
-}
 .timer-panel .recording {
   background: var(--secondary);
   margin: 0;
@@ -1186,10 +1191,20 @@
 .timer-panel.running .recording {
   background: var(--green);
 }
+.right .timer-title .recording {
+  background: light-dark(#3c3c4359, #ebebf580);
+}
+.right .ongoing .recording {
+  background: light-dark(#ff9500, #ff9f0a);
+}
+.right .running .recording {
+  background: light-dark(#34c759, #30d158);
+}
 .timer-discard {
-  min-width: var(--touch-size);
-  min-height: clamp(24px, 10cqh, 28px);
-  margin-top: calc(var(--clock-gap) / 4);
+  height: 22px;
+  margin-top: var(--space-2);
+  padding-inline: var(--space-2);
+  border-radius: var(--rad-pill);
   font-size: var(--text-caption);
   font-weight: 400;
   color: var(--secondary);
@@ -1278,6 +1293,7 @@
   background-clip: padding-box;
   border-radius: var(--rad-circle);
   flex: none;
+  transition: transform 0.32s var(--timer-ease), opacity 0.18s, background-color 0.2s;
 }
 .timer-buttons svg {
   width: 20px;
@@ -1289,76 +1305,127 @@
   background-color: var(--action);
   color: white;
 }
+.timer-play path {
+  translate: 1px 0;
+}
+:is(.bottom, .pad-rail) .running .timer-play {
+  color: var(--ink);
+  background-color: light-dark(#3c3c431a, #ffffff21);
+}
+.timer-buttons .timer-stop {
+  color: light-dark(#d93630, #ff6961);
+  background-color: light-dark(#ff3b301c, #ff453a33);
+}
 .right .timer-buttons {
-  gap: 42px;
+  --spread: var(--space-4);
+  height: var(--timer-diameter);
+  margin-top: 18px;
+  gap: var(--spread);
 }
 .right .timer-buttons button {
-  width: 56px;
-  height: 56px;
+  width: var(--timer-diameter);
+  height: var(--timer-diameter);
   border: 0;
-  color: var(--blue);
-  background-color: light-dark(#007aff20, #409cff38);
-  transition: background-color 0.16s, box-shadow 0.16s, transform 0.16s var(--spring), opacity 0.16s;
+  position: relative;
+  color: white;
+  background-color: var(--face);
 }
 .right .timer-buttons svg {
   width: 24px;
   height: 24px;
 }
-.right .ongoing .timer-buttons button {
-  width: 52px;
-  height: 52px;
+.right .timer-play path {
+  translate: 1.5px 0;
 }
-.right .ongoing .timer-buttons svg {
-  width: 22px;
-  height: 22px;
+.right .timer-play {
+  --face: var(--timer-blue);
+  --glow: rgb(0 122 255 / 28%);
 }
-.running .timer-buttons .timer-play {
-  color: var(--ink);
-  background-color: light-dark(#3c3c431a, #ffffff21);
+.right .timer-stop {
+  --face: var(--timer-red);
+  --glow: rgb(255 59 48 / 22%);
 }
-.timer-panel .timer-buttons .timer-stop {
-  color: light-dark(#d93630, #ff6961);
-  background-color: light-dark(#ff3b301c, #ff453a33);
+/* Fade the highlight and cast shadow together as the blue key changes state. */
+.right .timer-buttons button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--rad-circle);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 4px 12px var(--glow);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.right .ongoing .timer-play::after {
+  opacity: 0;
+}
+.right .ongoing .timer-play {
+  --face: light-dark(rgb(0 122 255 / 12%), rgb(10 132 255 / 20%));
+  color: var(--timer-blue);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 15%, transparent);
+}
+.right .running .timer-play {
+  --face: light-dark(rgb(255 149 0 / 14%), rgb(255 159 10 / 20%));
+  color: light-dark(#b26200, #ffb340);
 }
 @media (hover: hover) {
   .right .timer-title:hover,
   .right .timer-title:hover svg {
-    color: var(--blue);
+    color: var(--ink);
   }
-  .timer-discard:hover {
+  .right .timer-buttons button:hover:enabled {
+    background-color: color-mix(in srgb, var(--face) 92%, black);
+  }
+  .right .ongoing .timer-play:hover:enabled {
+    background-color: color-mix(in srgb, var(--face) 92%, currentColor);
+  }
+  .timer-discard:hover:enabled {
+    background-color: light-dark(#ff3b301a, #ff453a26);
     color: var(--danger);
   }
 }
-@media (height <= 760px) {
-  .right .ongoing .timer-buttons button {
-    width: 48px;
-    height: 48px;
+/* Keep both slots in the row, even while the idle controls are hidden. */
+.timer-panel :is(.timer-discard, .counter, .recording) {
+  transition: opacity 0.2s, background-color 0.2s;
+}
+:is(.bottom, .pad-rail) .ongoing:not(.running) .counter {
+  opacity: 0.72;
+}
+.right .ongoing:not(.running) .counter {
+  opacity: 0.56;
+}
+.right .timer-panel:not(.ongoing) :is(.timer-stop, .timer-discard) {
+  opacity: 0;
+  pointer-events: none;
+}
+.right .timer-panel:not(.ongoing) .timer-play {
+  --offset: calc(50% + var(--spread) / 2);
+}
+.right .timer-panel:not(.ongoing) .timer-stop {
+  transform: translateX(calc(-50% - var(--spread) / 2)) scale(0.72);
+}
+.timer-panel .timer-buttons button {
+  transform: translateX(var(--offset, 0px)) scale(var(--press, 1));
+}
+.timer-play :is(path, g) {
+  transform-origin: center;
+  transition: opacity 0.16s, transform 0.24s var(--timer-ease);
+}
+.timer-panel:not(.running) .timer-play g,
+.timer-panel.running .timer-play path {
+  opacity: 0;
+  transform: scale(0.65);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timer-panel .timer-buttons button:active:enabled {
+    --press: 0.92;
+    transition-duration: 0.09s;
+  }
+  :is(.bottom, .pad-rail) .timer-stop {
+    animation: timer-reveal 0.26s var(--timer-ease);
   }
 }
-@container clock (156px <= height < 224px) {
-  .right .timer-panel .timer-buttons,
-  .right .timer-panel .timer-discard {
-    grid-row: 2;
-  }
-  .right .timer-discard {
-    justify-self: end;
-    margin: 0;
-  }
-}
-/* In the shortest windows place the controls beside the readout. */
-@container clock (height < 156px) {
-  .right .timer-panel .timer-copy {
-    grid-area: 1 / 1 / 3;
-    margin: 0;
-    padding-right: var(--space-2);
-  }
-  .right .timer-panel .timer-buttons {
-    grid-area: 1 / 2;
-    gap: var(--space-3);
-  }
-  .right .timer-panel .timer-discard {
-    grid-area: 2 / 2;
-  }
+@keyframes timer-reveal {
+  from { opacity: 0; transform: scale(0.72); }
 }
 .review-scroll,
 .page-content {

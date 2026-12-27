@@ -1,14 +1,26 @@
-/* Embedded in Parallel for Windows only. The three native caption buttons
-   occupy 132 x 48 logical pixels. The browser and mobile site are unchanged. */
+/* Embedded in Parallel for Windows only. The native keys occupy 132 x 32
+   logical pixels on the inspector, or the compact toolbar's 48px row. */
 #root .app {
   --win-keys: 136px;
   --win-title: 48px;
-  /* Both panels start below the native caption buttons. */
-  --panel-pad-top: calc(var(--win-title) - var(--panel-gap));
-  --panel-header-height: 24px;
   --bar: var(--win-title);
 }
-/* Share the caption row. Native buttons still occupy only the top 48px. */
+/* Only the inspector sits under the keys. The 28px brand stays centred
+   on the 60px toolbar at its normal 16px top inset. */
+#root .app .right {
+  --panel-pad-top: calc(32px + var(--space-2));
+  border-left: var(--rule);
+}
+/* Keep the native keys flush with the inspector even on a cached 1.3.0 page. */
+#root .app :is(.sidebar, .right) {
+  margin: 0;
+  border-radius: 0;
+  background: var(--rail-base);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#root .app :is(.sidebar, .right)::after { content: none; }
+#root .app .sidebar { border-right: var(--rule); }
 @media (height > 540px) {
   #root .app:is(.full, .medium) {
     --bar: calc(var(--win-title) + var(--space-3));
@@ -34,6 +46,14 @@
 }
 #root .app .brand img { -webkit-user-drag: none; }
 #root .app .brand { font-size: var(--text-headline); }
+#root .app .sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--panel-pad-top);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
 
 /* Without the review column the window controls share the date row.
    Conserve room for navigation at intermediate and portrait sizes. */
@@ -112,7 +132,8 @@
 @media (width < 900px) {
   #root .app:is(.full, .medium) .toolbar { padding-right: calc(var(--win-keys) + 8px); }
 }
-#root .app:has(dialog[open]) :is(.toolbar, .right > .timer-panel) {
+#root .app:has(dialog[open]) .sidebar::before,
+#root .app:has(dialog[open]) :is(.brand, .toolbar, .right > .timer-panel) {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }

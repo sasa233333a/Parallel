@@ -4,10 +4,10 @@ import { globSync, readFileSync } from 'node:fs'
 import postcss from 'postcss'
 
 const tokens = new Set(['surface', 'group', 'control', 'inner', 'circle', 'pill', 'tab', 'dock'])
-const allowed = new Set(['0', '50%', '999px', ...Array.from(tokens, (key) => `var(--rad-${key})`)])
+const allowed = new Set(['0', ...Array.from(tokens, (key) => `var(--rad-${key})`)])
 const windowsThumb = 'calc(var(--rad-group) - var(--control-inset))'
 const levels = {
-  surface: ['.sheet', '.sidebar', '.right', '.pad-rail', '.picker-menu', '.toast'],
+  surface: ['.sheet', '.pad-rail', '.picker-menu', '.toast'],
   group: ['.setting-group', '.server-origin'],
   control: [
     'button',
@@ -20,12 +20,15 @@ const levels = {
     '.line.choose-tag',
   ],
   inner: ['.segments button'],
+  pill: ['.right .timer-title', '.timer-discard'],
+  circle: ['.timer-buttons button', '.right .timer-buttons button::after'],
 }
 const expected = new Map(
   Object.entries(levels).flatMap(([level, selectors]) =>
     selectors.map((selector) => [selector, `var(--rad-${level})`]),
   ),
 )
+for (const column of ['.sidebar', '.right', '#root .app :is(.sidebar, .right)']) expected.set(column, '0')
 
 function checkRadius(file, decl) {
   const { value, parent } = decl

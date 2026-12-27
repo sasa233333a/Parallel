@@ -411,6 +411,9 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
     </time>
   )
   const linkLabel = assigned ? '关联事项，当前为' + v.title : v ? '关联事项' : '关联事项并开始计时'
+  const name = assigned ? v.title : '关联事项'
+  const caption = timer ? (running ? '正在计时' : '已暂停') + ' · ' + name : name
+  const hint = assigned ? v.title + ' · 更换关联事项' : v ? '关联事项' : '选择事项开始计时'
   return (
     <section
       className={'timer-panel' + (timer ? ' ongoing' : '') + (running ? ' running' : '')}
@@ -423,10 +426,10 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           type="button"
           className="timer-title"
           aria-label={
-            compact && timer ? (running ? '计时中 ' : '已暂停 ') + display + '，' + linkLabel : linkLabel
+            !timer ? linkLabel : compact ? (running ? '计时中 ' : '已暂停 ') + display + '，' + linkLabel : caption
           }
           aria-haspopup="dialog"
-          title={assigned ? v.title + ' · 更换关联事项' : v ? '关联事项' : '选择事项开始计时'}
+          title={!compact && started ? clock(started) + ' 开始 · ' + hint : hint}
           disabled={busy}
           onClick={() => open({ type: 'timerLink', timerId: timer?.id })}
         >
@@ -444,19 +447,13 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
             </>
           ) : (
             <>
-              {assigned && <i className="tag-dot" aria-hidden="true" />}
-              <span className="timer-name">{assigned ? v.title : '关联事项'}</span>
+              <i className="recording" aria-hidden="true" />
+              <span className="timer-name">{caption}</span>
               <ChevronDown aria-hidden="true" />
             </>
           )}
         </button>
         {!compact && counter}
-        {!compact && timer && (
-          <small className="timer-status">
-            <i className="recording" aria-hidden="true" />
-            {running && started ? clock(started) + ' 开始' : '已暂停'}
-          </small>
-        )}
       </div>
       <div className="timer-buttons">
         <button
@@ -467,23 +464,21 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           onClick={() => void toggle()}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true">
-            {running ? (
-              <>
-                <rect x="4" y="3" width="4.5" height="14" rx="1.5" />
-                <rect x="11.5" y="3" width="4.5" height="14" rx="1.5" />
-              </>
-            ) : (
-              <path d="M6 4.5 16 10 6 15.5Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-            )}
+            <path d="M5 4.5 15 10 5 15.5Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+            <g>
+              <rect x="4" y="3" width="4.5" height="14" rx="1.5" />
+              <rect x="11.5" y="3" width="4.5" height="14" rx="1.5" />
+            </g>
           </svg>
         </button>
-        {timer && (
+        {(!compact || timer) && (
           <button
             className="timer-stop"
             aria-label="完成并记录"
             title="完成并记录"
             aria-haspopup="dialog"
-            disabled={busy}
+            aria-hidden={!timer}
+            disabled={busy || !timer}
             onClick={() => void finish()}
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -492,15 +487,15 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           </button>
         )}
       </div>
-      {!compact && timer && (
+      {!compact && (
         <button
           className="timer-discard"
-          aria-label="放弃计时"
           aria-haspopup="dialog"
-          disabled={busy}
-          onClick={() => open({ type: 'finish', timer, confirmDiscard: true })}
+          aria-hidden={!timer}
+          disabled={busy || !timer}
+          onClick={() => timer && open({ type: 'finish', timer, confirmDiscard: true })}
         >
-          放弃
+          放弃本次计时
         </button>
       )}
     </section>

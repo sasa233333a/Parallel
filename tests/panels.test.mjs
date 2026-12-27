@@ -24,14 +24,14 @@ function shared(selectors, properties) {
   }
 }
 
-test('desktop panels share their insets and reserve one Windows caption', () => {
+test('flush desktop columns share insets and reserve one Windows caption', () => {
   for (const rule of rules) {
     for (const decl of rule.nodes) {
       if (decl.type !== 'decl') continue
       const where = `${decl.source.input.file}:${decl.source.start.line} ${decl}`
       if (/^--panel-(gap|pad-|header-|section-|title-)/.test(decl.prop)) {
-        const caption = ['--panel-pad-top', '--panel-header-height'].includes(decl.prop)
-        assert.ok(rule.selector === ':root' || (caption && rule.selector === '#root .app'), where)
+        const caption = decl.prop === '--panel-pad-top'
+        assert.ok(rule.selector === ':root' || (caption && rule.selector === '#root .app .right'), where)
       }
       if (rule.selectors.some((s) => /(?:^|[ >])\.(sidebar|right)$/.test(s))) {
         assert.doesNotMatch(decl.prop, /^(padding|margin)-/, where)
@@ -39,7 +39,7 @@ test('desktop panels share their insets and reserve one Windows caption', () => 
     }
   }
   shared([':root'], {
-    '--panel-gap': 'var(--space-2)',
+    '--panel-gap': '0px',
     '--panel-pad-x': 'var(--space-4)',
     '--panel-pad-top': 'var(--space-4)',
     '--panel-pad-bottom': 'var(--space-4)',
@@ -48,14 +48,20 @@ test('desktop panels share their insets and reserve one Windows caption', () => 
     '--panel-title-gap': 'var(--space-2)',
     '--rule': '1px solid var(--divider)',
   })
-  shared(['#root .app'], {
-    '--panel-pad-top': 'calc(var(--win-title) - var(--panel-gap))',
-    '--panel-header-height': '24px',
+  shared(['#root .app .right'], {
+    '--panel-pad-top': 'calc(32px + var(--space-2))',
   })
   shared(['.sidebar', '.right'], {
-    margin: 'var(--panel-gap)',
+    margin: '0',
     padding: 'var(--panel-pad-top) var(--panel-pad-x) var(--panel-pad-bottom)',
+    'border-radius': '0',
+    background: 'var(--rail-base)',
   })
+  shared(['.sidebar'], { 'border-right': 'var(--rule)' })
+  shared(['.right'], { 'border-left': 'var(--rule)' })
+  for (const rule of rules.filter((r) => r.source.input.file.endsWith('Glass.css'))) {
+    assert.doesNotMatch(rule.selector, /\.(sidebar|right)(?=[,):]|$)/, 'No floating column glass or rim')
+  }
   shared(['.sidebar-body', '.review-scroll'], {
     'margin-inline': 'calc(-1 * var(--panel-pad-x))',
     'padding-left': 'var(--panel-pad-x)',
@@ -65,14 +71,38 @@ test('desktop panels share their insets and reserve one Windows caption', () => 
   })
   shared(['.brand img'], { height: 'var(--panel-header-height)' })
   shared(['.right .timer-title'], {
-    'min-height': 'var(--panel-header-height)',
+    height: 'var(--panel-header-height)',
+    'min-height': '28px',
+    'padding-inline': '11px',
+    'border-radius': 'var(--rad-pill)',
   })
   shared(['.right > .timer-panel'], {
-    'align-content': 'start',
+    'flex-direction': 'column',
     'margin-top': 'calc(-1 * var(--panel-pad-top))',
-    'padding-block': 'var(--panel-pad-top) var(--panel-section-gap)',
+    'padding-top': 'var(--panel-pad-top)',
     'border-bottom': 'var(--rule)',
   })
+})
+
+test('desktop timer actions keep one diameter per viewport across states', () => {
+  const diameters = []
+  for (const rule of rules) {
+    for (const decl of rule.nodes) {
+      if (decl.prop === '--timer-diameter') {
+        assert.equal(rule.selector, '.right > .timer-panel')
+        diameters.push([rule.parent.params, decl.value])
+      }
+      if (rule.selector.includes('.right') && /\.timer-(buttons|play|stop)/.test(rule.selector)
+          && /^(width|height)$/.test(decl.prop) && !rule.selector.endsWith(' svg'))
+        assert.equal(decl.value, 'var(--timer-diameter)', rule.selector)
+    }
+  }
+  assert.deepEqual(diameters, [[undefined, '52px'], ['(height <= 720px)', '48px']])
+  shared(['.right .timer-buttons button'], { width: 'var(--timer-diameter)', height: 'var(--timer-diameter)' })
+  shared(['.right .timer-buttons'], { height: 'var(--timer-diameter)', 'margin-top': '18px', '--spread': 'var(--space-4)' })
+  shared(['.right .timer-copy'], { gap: '14px' })
+  shared(['.right .counter'], { 'line-height': '1.04', 'letter-spacing': '-0.042em' })
+  shared(['.timer-discard'], { height: '22px', 'margin-top': 'var(--space-2)' })
 })
 
 test('panel separators, title typography and vertical spacing stay paired', () => {

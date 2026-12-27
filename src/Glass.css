@@ -26,8 +26,6 @@
   --thumb-shadow: 0 0 0 0.5px light-dark(#00000020, #ffffff29), 0 2px 5px #0002;
 }
 
-.sidebar,
-.right,
 .pad-rail,
 .bottom,
 .sheet,
@@ -37,8 +35,6 @@
 .app:is(.full, .medium) :is(.date-controls, .tools > .icon) {
   backdrop-filter: var(--glass-filter);
 }
-.sidebar,
-.right,
 .pad-rail {
   background: var(--rail-glass);
   box-shadow: var(--lift);
@@ -47,19 +43,6 @@
 .bottom {
   background: var(--glass);
   box-shadow: var(--lift), 0 6px 24px #0001;
-}
-/* Transient highlights belong to the circular controls, never the inspector. */
-@media (hover: hover) and (prefers-reduced-transparency: no-preference) {
-  .right .timer-buttons button:hover:enabled {
-    box-shadow: inset 0 1px light-dark(#fff, #ffffff40), 0 2px 6px #0000000d;
-    background-color: color-mix(in srgb, currentColor 18%, transparent);
-  }
-}
-@media (prefers-reduced-transparency: no-preference) {
-  .right .timer-buttons button:active:enabled {
-    box-shadow: inset 0 0 0 1px light-dark(#fff, #ffffff52);
-    background-color: color-mix(in srgb, currentColor 12%, var(--glass));
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .running .recording {
@@ -93,7 +76,7 @@
 
 /* Keep the outline independent of layout borders and pointer hit testing. */
 @supports (mask-composite: exclude) {
-  :is(.sidebar, .right, .pad-rail, .bottom, .sheet, .picker-menu, .period-segment, .week-ghost-range)::after,
+  :is(.pad-rail, .bottom, .sheet, .picker-menu, .period-segment, .week-ghost-range)::after,
   .app:is(.pad, .phone) :is(.period-switch .step, .calendar-toolbar .tools .icon, .calendar-toolbar .date-controls)::after,
   .app:is(.full, .medium) :is(.date-controls, .tools > .icon)::after {
     content: '';
@@ -109,7 +92,7 @@
   .picker-menu::after {
     inset: -1px;
   }
-  :is(.sidebar, .right, .pad-rail)::after {
+  .pad-rail::after {
     opacity: 0.65;
   }
   @container (width >= 7em) {
@@ -193,7 +176,7 @@
   .segments button {
     scale: none !important;
   }
-  button:active {
+  button:active:not(.timer-play, .timer-stop) {
     transform: none !important;
   }
   .text-size-slider input:active {

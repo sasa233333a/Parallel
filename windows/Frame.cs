@@ -73,6 +73,23 @@ namespace DualLog
 
         private double DpiScale { get { return IsHandleCreated ? WindowFrame.GetDpiForWindow(Handle) / 96.0 : 1; } }
 
+        // Mirror layoutFor(innerWidth, innerHeight), including short landscape
+        // windows. Only full and medium have an inspector under the caption.
+        private bool HasInspector
+        {
+            get
+            {
+                if (!calendarReady) return false;
+                double px = DpiScale * zoom;
+                double width = Math.Round(ClientSize.Width / px, MidpointRounding.AwayFromZero);
+                double height = Math.Round((ClientSize.Height - Padding.Top) / px, MidpointRounding.AwayFromZero);
+                return width >= 1140 || (width >= 900 && height > 500);
+            }
+        }
+
+        // --rail-base in Glass.css. The resize edge and keys use the same paint.
+        private Color RailColor { get { return dark ? Color.FromArgb(37, 37, 39) : Color.FromArgb(245, 245, 247); } }
+
         private void PositionCaption()
         {
             if (keys == null || IsDisposed || Disposing || WindowState == FormWindowState.Minimized) return;
@@ -84,11 +101,13 @@ namespace DualLog
             // never let the native buttons grow past the available client area.
             double scale = dpi * Math.Min(1, zoom);
             int w = (int)Math.Round(44 * scale);
-            int h = (int)Math.Round(48 * scale);
+            bool inspector = HasInspector;
+            int h = (int)Math.Round((inspector ? 32 : 48) * scale);
             for (int i = 0; i < keys.Length; i++)
             {
                 var key = keys[i];
                 key.Visible = integrated;
+                key.BackColor = inspector ? RailColor : BackColor;
                 key.SetBounds(ClientSize.Width - (3 - i) * w, edge, w, h);
                 key.RenderState(dark, maximized, scale);
                 key.BringToFront();
@@ -119,15 +138,21 @@ namespace DualLog
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            if (!integrated || !calendarReady || Padding.Top == 0) return;
-            // Continue the navigation rail through the top resize strip.
+            if (!integrated || Padding.Top == 0 || !HasInspector) return;
+            // Extend only the flush split columns through the 4 DIP resize edge.
             double pixel = DpiScale * zoom;
-            double w = ClientSize.Width / pixel, h = (ClientSize.Height - Padding.Top) / pixel;
-            double rail = w >= 1140 ? Math.Max(238, Math.Min(272, w * .18)) :
-                (w >= 540 && h <= 500 ? 64 : (w >= 660 && w < 900 ? 78 : 0));
-            if (rail <= 0) return;
-            using (var brush = new SolidBrush(dark ? Color.FromArgb(17, 18, 21) : Color.FromArgb(247, 248, 250)))
-                e.Graphics.FillRectangle(brush, 0, 0, (int)Math.Round(rail * pixel), Padding.Top);
+            double w = Math.Ceiling(ClientSize.Width / pixel);
+            int left = w >= 1140 ? (int)Math.Round(Math.Max(238, Math.Min(272, w * .18)) * pixel) : 0;
+            int right = (int)Math.Ceiling(w * pixel) - (int)Math.Floor(Math.Max(294, Math.Min(342, w * .22)) * pixel);
+            int rule = Math.Max(1, (int)Math.Floor(pixel));
+            using (var brush = new SolidBrush(RailColor))
+            using (var divider = new SolidBrush(dark ? Color.FromArgb(61, 61, 63) : Color.FromArgb(225, 225, 228)))
+            {
+                e.Graphics.FillRectangle(brush, 0, 0, left, Padding.Top);
+                e.Graphics.FillRectangle(brush, right, 0, ClientSize.Width - right, Padding.Top);
+                if (left > 0) e.Graphics.FillRectangle(divider, left - rule, 0, rule, Padding.Top);
+                e.Graphics.FillRectangle(divider, right, 0, rule, Padding.Top);
+            }
         }
 
         private void UpdateMaxHover(bool over)
@@ -280,15 +305,15 @@ namespace DualLog
             protected override void OnPaint(PaintEventArgs e)
             {
                 var g = e.Graphics;
-                Color bg = night ? Color.FromArgb(24, 25, 28) : Color.White;
+                Color bg = BackColor;
                 Color fg = night ? Color.FromArgb(220, 222, 227) : Color.FromArgb(56, 59, 66);
                 if (hot && index == 2)
                 {
                     bg = down ? Color.FromArgb(189, 21, 32) : Color.FromArgb(196, 43, 28);
                     fg = Color.White;
                 }
-                else if (hot) bg = night ? (down ? Color.FromArgb(67, 68, 71) : Color.FromArgb(51, 52, 56))
-                                        : (down ? Color.FromArgb(216, 217, 220) : Color.FromArgb(235, 236, 239));
+                else if (hot) bg = night ? (down ? Color.FromArgb(77, 77, 81) : Color.FromArgb(60, 60, 64))
+                                        : (down ? Color.FromArgb(211, 211, 216) : Color.FromArgb(228, 228, 232));
                 g.Clear(bg);
                 int size = (int)Math.Round(10 * scale);
                 int x = (Width - size) / 2, y = (Height - size) / 2;
