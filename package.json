@@ -8,6 +8,7 @@
     "qa": "npm run build && python -B tests/preview.py",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:ios": "tsc -p ios/Pilot/tsconfig.json && node ios/Pilot/build.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -1,8 +1,10 @@
 import { useCallback, useLayoutEffect, useState } from 'react'
 import { periodsList, type Period } from './calendar.ts'
 import { readAppearance, type SunPlace, type Theme } from './solar.ts'
+import { iosPilot } from './edition.ts'
 
 const key = 'duallog-view-2'
+const viewKey = iosPilot ? 'parallel-ios-pilot-view-1' : key
 export const textSizes = [
   { id: 'small', label: '小' },
   { id: 'standard', label: '标准' },
@@ -36,7 +38,7 @@ const defaults: Prefs = {
 // A malformed value can be replaced. If storage itself is inaccessible, let
 // the caller skip the entire read-modify-write rather than lose other fields.
 function storedFields(): Partial<Prefs> {
-  const raw = window.localStorage.getItem(key)
+  const raw = window.localStorage.getItem(viewKey)
   try {
     const value = JSON.parse(raw || '{}')
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -66,7 +68,7 @@ export function useViewPrefs() {
     setPrefs((p) => ({ ...p, ...changes }))
     try {
       // Another tab may have edited unrelated fields since this view mounted.
-      window.localStorage.setItem(key, JSON.stringify({ ...storedFields(), ...changes }))
+      window.localStorage.setItem(viewKey, JSON.stringify({ ...storedFields(), ...changes }))
     } catch {
       /* use this view only */
     }

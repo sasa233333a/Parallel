@@ -64,3 +64,9 @@ releases/
 *.sqlite-shm
 *.update
 /build/
+/ios/Native/Web/
+/ios/Native/Assets.xcassets/AppIcon.appiconset/Icon.png
+/ios/**/xcuserdata/
+/ios/**/DerivedData/
+/ios/**/*.xcresult/
+/ios/**/*.app/

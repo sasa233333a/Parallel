@@ -38,6 +38,7 @@ import {
 import type { Block, Bundle } from './model.ts'
 import { useDesk } from './workspace.ts'
 import { Face } from './Avatar.tsx'
+import { iosPilot } from './edition.ts'
 import { errorMessage, partnerPresence, presenceText } from './sync.ts'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(lo, x), hi)
@@ -120,8 +121,8 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
           className="avatar-button"
           type="button"
           onClick={() => open({ type: 'account' })}
-          title="账户与配对"
-          aria-label="账户与配对"
+          title={iosPilot ? '本机日程' : '账户与配对'}
+          aria-label={iosPilot ? '本机日程' : '账户与配对'}
         >
           {badge}
         </button>
@@ -144,7 +145,7 @@ function TrackHeader({ partner = false }: { partner?: boolean }) {
           <small className={partner ? 'presence' : undefined}>{status}</small>
         )}
       </div>
-      {!partner && !other && (
+      {!iosPilot && !partner && !other && (
         <button className="text-button invite" onClick={() => open({ type: 'account', connect: setup })}>
           <UserRoundPlus />
           {setup ? '双人同步' : '邀请搭档'}

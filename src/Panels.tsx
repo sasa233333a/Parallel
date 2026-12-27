@@ -42,6 +42,7 @@ import { Face } from './Avatar.tsx'
 import { calendarGrid, daysFrom, movePeriod, monday } from './calendar.ts'
 import { usePageSwipe } from './usePageSwipe.ts'
 import { desktop } from './desktop.ts'
+import { iosPilot } from './edition.ts'
 import { pickTimerSource, quickTimer } from './quickTimer.ts'
 
 function useDates() {
@@ -157,7 +158,7 @@ export function Status({ slim = false }: { slim?: boolean }) {
         error: '同步异常',
         expired: '请重新登录',
       }[status]
-  const name = session?.account.displayName || '我的账户'
+  const name = session?.account.displayName || (iosPilot ? '本机日程' : '我的账户')
   return (
     <button
       className={'account-link' + (slim ? ' small' : '')}
@@ -513,6 +514,7 @@ function Journal({ id }: { id: string }) {
       <span>复盘笔记</span>
       <textarea
         maxLength={4000}
+        aria-label="复盘笔记"
         rows={3}
         placeholder="添加备注"
         value={value ?? current?.value.note ?? ''}

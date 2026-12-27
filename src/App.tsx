@@ -55,6 +55,7 @@ import type { Period } from './calendar.ts'
 import { CalendarSettings } from './CalendarSettings.tsx'
 import { bindAppearance } from './theme.ts'
 import { useViewPrefs } from './viewPrefs.ts'
+import { brandIcon, iosPilot } from './edition.ts'
 import './App.css'
 import './Calendar.css'
 import './Glass.css'
@@ -67,7 +68,10 @@ const watchLayout = (refresh: () => void) => {
   window.addEventListener('resize', refresh)
   return () => window.removeEventListener('resize', refresh)
 }
-const layout = () => layoutFor(window.innerWidth, window.innerHeight)
+const layout = () => {
+  const mode = layoutFor(window.innerWidth, window.innerHeight)
+  return iosPilot && mode === 'medium' ? 'pad' : mode
+}
 const sections = [
   { id: 'day', label: '日程', icon: CalendarDays },
   { id: 'tasks', label: '待办', icon: ClipboardList },
@@ -404,7 +408,7 @@ function App() {
   if (view.status === 'loading')
     return (
       <div className="loading">
-        <img src="/favicon.svg" alt="Parallel" />
+        <img src={brandIcon} alt="Parallel" />
       </div>
     )
   const showDay = !compact || tab === 'day'
@@ -448,7 +452,7 @@ function App() {
           <aside className="sidebar">
             <div className="sidebar-body">
               <div className="brand">
-                <img src="/favicon.svg" alt="" />
+                <img src={brandIcon} alt="" />
                 Parallel
               </div>
               {period === 'month' || period === 'year' ? (
@@ -463,6 +467,15 @@ function App() {
         )}
         {mode === 'pad' && (
           <div className="pad-rail">
+            {iosPilot && (
+              <div className="ios-calendar">
+                <div className="brand">
+                  <img src={brandIcon} alt="" />
+                  Parallel
+                </div>
+                <Month key={day + locate.serial} />
+              </div>
+            )}
             <Status slim />
             {nav}
             <TimerControls compact />

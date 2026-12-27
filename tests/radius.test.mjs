@@ -61,7 +61,11 @@ function checkRadius(file, decl) {
 
 test('all CSS corners use registered radii and shared surface geometry', () => {
   const defined = new Set()
-  for (const path of globSync(['src/**/*.css', 'windows/**/*.css'])) {
+  const files = globSync('**/*.css', {
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.local/**', '**/DerivedData/**', 'ios/Native/Web/**'],
+  })
+  let corners = 0
+  for (const path of files) {
     const file = path.replaceAll('\\', '/')
     const css = postcss.parse(readFileSync(path, 'utf8'), { from: path })
     css.walkDecls((decl) => {
@@ -75,8 +79,12 @@ test('all CSS corners use registered radii and shared surface geometry', () => {
         defined.add(name)
       }
       // Include physical and logical corner longhands, also inside media/container queries.
-      if (/^(?:-\w+-)?border-(?:[a-z]+-[a-z]+-)?radius$/i.test(decl.prop)) checkRadius(file, decl)
+      if (/^(?:-\w+-)?border-(?:[a-z]+-[a-z]+-)?radius$/i.test(decl.prop)) {
+        checkRadius(file, decl)
+        corners++
+      }
     })
   }
   assert.deepEqual(defined, tokens)
+  console.log(`Audited ${corners} corner declarations in ${files.length} CSS source files`)
 })

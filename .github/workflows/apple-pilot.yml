@@ -1,0 +1,34 @@
+name: Parallel Apple pilot
+on:
+  push:
+    branches: [ios/apple-pilot-20261227]
+permissions:
+  contents: read
+concurrency:
+  group: parallel-apple-pilot
+  cancel-in-progress: true
+jobs:
+  apple:
+    if: github.repository == 'sasa233333a/Parallel' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build offline calendar and audit styles
+        id: assets
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run build:ios
+          node --test tests/radius.test.mjs
+      - name: Build and run iPhone and iPad
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        run: python3 ios/ci/accept.py --output "$RUNNER_TEMP/parallel-ios"
+      - name: Record simulator evidence
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        run: python3 ios/ci/evidence.py "$RUNNER_TEMP/parallel-ios/screenshots"

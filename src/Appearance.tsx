@@ -7,6 +7,7 @@ import { useDesk } from './workspace.ts'
 import { citySearch, dailySun, locateSun } from './solar.ts'
 import type { SunPlace, Theme } from './solar.ts'
 import { requestPosition } from './theme.ts'
+import { iosPilot } from './edition.ts'
 import { textSizes } from './viewPrefs.ts'
 import './Appearance.css'
 
@@ -72,7 +73,7 @@ function PlacePicker({ choose, close }: { choose: (place: SunPlace) => void; clo
             }}
           />
         </div>
-        {!query.trim() && (
+        {!iosPilot && !query.trim() && (
           <>
             <button className="line use-position" type="button" disabled={waiting} onClick={locate}>
               <Navigation aria-hidden />

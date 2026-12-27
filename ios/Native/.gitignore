@@ -1,0 +1,7 @@
+# Local inputs supplied by the embedding application.
+/Web/
+/Assets.xcassets/AppIcon.appiconset/Icon.png
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcresult/
