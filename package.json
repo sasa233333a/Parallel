@@ -9,6 +9,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:ios": "tsc -p ios/Pilot/tsconfig.json && node ios/Pilot/build.mjs",
+    "test:ios": "node --test tests/radius.test.mjs ios/Pilot/store.test.mjs && python -B ios/Pilot/check.py",
+    "qa:ios": "npm run build:ios && npm run test:ios && python -B ios/Pilot/browser.py",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -215,8 +215,14 @@ final class CalendarApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 }
 
-let app = NSApplication.shared
-let delegate = CalendarApp()
-app.setActivationPolicy(.regular)
-app.delegate = delegate
-app.run()
+@main
+enum Launcher {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = CalendarApp()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}

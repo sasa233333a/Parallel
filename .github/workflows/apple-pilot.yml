@@ -25,7 +25,8 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm run build:ios
-          node --test tests/radius.test.mjs
+          node --test tests/radius.test.mjs ios/Pilot/store.test.mjs
+          python3 -B ios/Pilot/check.py
       - name: Build and exercise the Mac app twice
         timeout-minutes: 6
         run: python3 ios/Mac/build.py --test

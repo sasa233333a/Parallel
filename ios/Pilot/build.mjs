@@ -19,7 +19,8 @@ await build({
   resolve: {
     alias: [
       { find: /^\.\/sync\.ts$/, replacement: resolve('ios/Pilot/planner.ts') },
-      { find: /^\.\/(Account\.tsx|desktop\.ts|ReleaseNotes\.tsx|releasePage\.ts)$/, replacement: local },
+      { find: /^\.\/(Account\.tsx|ReleaseNotes\.tsx)$/, replacement: local },
+      { find: /^\.\/(desktop|releasePage)\.ts$/, replacement: resolve('ios/Pilot/offline.ts') },
     ],
   },
   build: {

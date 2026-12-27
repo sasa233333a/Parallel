@@ -6,7 +6,7 @@ struct LocalPage {
     let url: URL
 
     func matches(_ candidate: URL?) -> Bool {
-        guard let candidate, candidate.isFileURL, (candidate.host ?? "").isEmpty,
+        guard let candidate, candidate.isFileURL, ["", "localhost"].contains(candidate.host ?? ""),
               candidate.query == nil else { return false }
         return candidate.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
     }

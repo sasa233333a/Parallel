@@ -122,6 +122,7 @@ final class CalendarController: UIViewController, WKNavigationDelegate {
         return """
         root.style.setProperty('--ios-scale', '\(scale)');
         root.style.setProperty('--ios-keyboard', '\(keyboardHeight)px');
+        root.toggleAttribute('data-keyboard', \(keyboardHeight > 0 ? "true" : "false"));
         """
     }
 
@@ -149,6 +150,9 @@ final class CalendarController: UIViewController, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         updateMetrics()
+        #if targetEnvironment(simulator) && CALENDAR_CHECKS
+        SimulatorChecks(browser: webView).start()
+        #endif
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

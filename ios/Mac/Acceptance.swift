@@ -26,7 +26,7 @@ struct Acceptance {
             do {
                 let source = try String(contentsOf: Bundle.main.url(forResource: "acceptance", withExtension: "js")!,
                                         encoding: .utf8)
-                func run(_ stage: String) async throws -> String {
+                @MainActor func run(_ stage: String) async throws -> String {
                     let result = try await web.callAsyncJavaScript(
                         source + "\nreturn await _verify(stage)", arguments: ["stage": stage], in: nil, in: .page
                     )

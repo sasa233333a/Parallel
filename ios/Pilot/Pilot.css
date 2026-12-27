@@ -110,8 +110,42 @@
 .app:has(.journal textarea:focus) {
   padding-bottom: max(var(--safe-b), var(--ios-keyboard, 0px));
 }
-.app.phone:has(.journal textarea:focus) .bottom {
+:root[data-keyboard] .app.phone:has(.journal textarea:focus) .bottom {
   display: none;
+}
+.app:has(.journal textarea:focus) .toast {
+  display: none;
+}
+/* Keep submit reachable when a docked keyboard shortens a scrolling form. */
+:root:not([data-mac]) .sheet:has(form > .form-actions) {
+  background: var(--page);
+}
+:root:not([data-mac]) .sheet-body:has(form .form-actions) {
+  scroll-padding-bottom: calc(var(--touch-size) + 2 * var(--space-4));
+}
+:root:not([data-mac]) .sheet form > .form-actions {
+  --foot: max(var(--surface-inset), var(--safe-b));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  margin-bottom: calc(-1 * var(--foot));
+  z-index: 2;
+  padding-block: var(--space-2) var(--foot);
+  background: var(--page);
+}
+@media (max-width: 365px) {
+  .phone .calendar-toolbar .account-link.small {
+    display: none;
+  }
+  .phone .bottom:has(.ongoing) {
+    gap: 0;
+    margin-inline: var(--space-1);
+  }
+  .phone .bottom .ongoing .timer-title {
+    padding-left: 0;
+  }
+  .phone .bottom .ongoing .recording {
+    display: none;
+  }
 }
 @media (width < 390px) {
   .calendar-settings .setting-row:has(.segments,.hour-range) {

@@ -70,7 +70,7 @@ def build(work):
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     run("plutil", "-lint", contents / "Info.plist")
     # arm64's default linker seal needs neither an identity nor account access.
-    run("xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
+    run("xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5", "-parse-as-library",
         "-target", f"arm64-apple-macos{VERSION}", "-O", "-module-name", "Parallel",
         HERE / "main.swift", HERE / "Acceptance.swift", "-o", binary)
     run("file", binary)

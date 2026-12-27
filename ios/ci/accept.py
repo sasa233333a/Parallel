@@ -4,7 +4,9 @@ import argparse
 import json
 import plistlib
 import re
+import struct
 import subprocess
+import time
 import sys
 import uuid
 from datetime import datetime
@@ -12,13 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "ios/Native/Parallel.xcodeproj"
-CASES = {"testOfflineCalendar": set(range(1, 13)), "testAlternateAppearance": {13, 14}}
 RESOURCES = {"index.html", "app.js", "app.css", "favicon.svg"}
 
 
-def run(*args, capture=False):
+def run(*args, capture=False, timeout=90):
     print("+", *args, flush=True)
-    result = subprocess.run(args, cwd=ROOT, check=True, text=True,
+    result = subprocess.run(args, cwd=ROOT, timeout=timeout, check=True, text=True,
                             stdout=subprocess.PIPE if capture else None)
     return result.stdout
 
@@ -66,68 +67,87 @@ def check_bundle(bundle):
         raise RuntimeError("Missing offline policy")
 
 
-def export_screenshots(bundle, family, output, expected):
-    exported = output / f"{bundle.stem}-attachments"
-    run("xcrun", "xcresulttool", "export", "attachments", "--path", bundle, "--output-path", exported)
-    manifest = json.loads((exported / "manifest.json").read_text(encoding="utf-8"))
-    files = output / "screenshots"
-    files.mkdir(exist_ok=True)
-    found = set()
-    # Xcode may rename the attachment to an opaque ID. Resolve the original
-    # XCTest name, and never publish arbitrary diagnostics, binaries or xcresults.
-    for test in manifest:
-        for item in test["attachments"]:
-            match = re.search(r"parallel-(\d{2})-[a-z-]+", json.dumps(item))
-            if not match:
-                continue
-            source = exported / Path(item["exportedFileName"]).name
-            if source.is_symlink() or not source.is_file():
-                raise RuntimeError("Invalid attachment path")
-            image = source.read_bytes()
-            if not image.startswith(b"\x89PNG\r\n\x1a\n"):
-                raise RuntimeError("Invalid screenshot attachment")
-            (files / f"{family}-{match.group(0)}.png").write_bytes(image)
-            found.add(int(match.group(1)))
-    if expected and found != expected:
-        raise RuntimeError(f"Expected screenshots {sorted(expected)} for {family}, found {sorted(found)}")
+BUNDLE_ID = "local.parallel.pilot"
+PHASES = {
+    "first": range(1, 7),
+    "resume": range(7, 9),
+    "restart": range(9, 13),
+    "alternate": range(13, 15),
+}
 
 
-def test_case(family, case, udid, build, output):
-    result = output / f"{family}-{case}.xcresult"
-    passed = False
+def verify_snapshot(data, phase):
+    snapshot = data / "Library/Application Support/LocalCalendar/snapshot.json"
+    rows = json.loads(snapshot.read_text(encoding="utf-8"))["rows"]
+    values = [row["value"] for row in rows]
+    if not any(v["kind"] == "plan" and v["title"] == "周末阅读计划" for v in values):
+        raise RuntimeError("Missing revised plan")
+    timers = [v for v in values if v["kind"] == "timer"]
+    if phase == "first":
+        if len(timers) != 1 or timers[0]["since"] is not None or len(timers[0]["ranges"]) != 1:
+            raise RuntimeError("Missing paused timer")
+    else:
+        if timers or not any(v["kind"] == "log" and v["title"] == "整理阅读笔记"
+                             and len(v["ranges"]) == 2 for v in values):
+            raise RuntimeError("Missing completed timer or ranges")
+        if not any(v["kind"] == "journal" and v["note"] == "整理了阅读笔记，明天继续。"
+                   for v in values):
+            raise RuntimeError("Missing saved review")
+
+
+def check_phase(family, udid, data, phase, theme, files):
+    marker = data / "Documents/check.json"
+    marker.unlink(missing_ok=True)
+    run("xcrun", "simctl", "launch", udid, BUNDLE_ID, "-" + phase)
     try:
-        run(*build, "-destination", f"platform=iOS Simulator,id={udid}",
-            "-parallel-testing-enabled", "NO", "-only-testing:ParallelUITests/ParallelUITests/" + case,
-            "-resultBundlePath", result, "test-without-building")
-        passed = True
+        for number in [*PHASES[phase], None]:
+            deadline = time.monotonic() + (65 if number in (1, 7, 9, 13) else 30)
+            while not marker.is_file():
+                if time.monotonic() > deadline:
+                    raise RuntimeError(f"Timed out at {phase} {number}")
+                time.sleep(0.12)
+            status = json.loads(marker.read_text(encoding="utf-8"))
+            print(family, status, flush=True)
+            step = status["step"]
+            if number is None and step == "complete":
+                break
+            if not re.fullmatch(r"\d\d-[a-z-]+", step) or int(step[:2]) != number:
+                raise RuntimeError(f"Unexpected test result: {status}")
+            image = files / f"{family}-parallel-{step}.png"
+            run("xcrun", "simctl", "io", udid, "screenshot", "--type=png", image)
+            expected_wide = number in (11, 14)
+            w, h = struct.unpack(">II", image.read_bytes()[16:24])
+            if (w > h) != expected_wide or image.stat().st_size < 15000:
+                raise RuntimeError("Wrong orientation or empty screenshot")
+            if status["message"].split()[0] != theme:
+                raise RuntimeError(f"Expected {theme} appearance")
+            marker.unlink()
+        verify_snapshot(data, phase)
+        print(f"Passed {family} {phase} offline UI and on-disk state", flush=True)
     finally:
-        if result.exists():
-            export_screenshots(result, family, output, CASES[case] if passed else None)
-        elif passed:
-            raise RuntimeError("Missing test result bundle")
+        subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], check=False, timeout=20)
 
 
-def exercise(family, device_type, runtime, build, output):
+def exercise(family, device_type, runtime, bundle, output):
     name = f"Parallel-{family}-{uuid.uuid4().hex[:8]}"
-    udid = str(uuid.UUID(run("xcrun", "simctl", "create", name, device_type, runtime, capture=True).strip()))
+    udid = str(uuid.UUID(run("xcrun", "simctl", "create", name, device_type, runtime, capture=True).strip())).upper()
     try:
-        run("xcrun", "simctl", "bootstatus", udid, "-b")
+        run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=360)
         if family == "iPad":
             run("xcrun", "simctl", "ui", udid, "content_size", "extra-large")
-        failed = []
-        themes = ("dark", "light") if family == "iPad" else ("light", "dark")
-        for case, theme in zip(CASES, themes):
-            try:
+        run("xcrun", "simctl", "install", udid, bundle)
+        data = Path(run("xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data", capture=True).strip())
+        files = output / "screenshots"
+        files.mkdir(exist_ok=True)
+        theme = "dark" if family == "iPad" else "light"
+        run("xcrun", "simctl", "ui", udid, "appearance", theme)
+        for phase in PHASES:
+            if phase == "alternate":
+                theme = "light" if theme == "dark" else "dark"
                 run("xcrun", "simctl", "ui", udid, "appearance", theme)
-                test_case(family, case, udid, build, output)
-            except Exception as error:
-                print(f"{family} {case}: {error}", file=sys.stderr)
-                failed.append(case)
-        if failed:
-            raise RuntimeError("Failed cases: " + ", ".join(failed))
+            check_phase(family, udid, data, phase, theme, files)
     finally:
-        # Only the UUID returned by this run's create command is eligible for cleanup.
-        subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False)
+        subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False, timeout=45)
         run("xcrun", "simctl", "delete", udid)
 
 
@@ -147,12 +167,14 @@ def main():
     build = ["xcodebuild", "-quiet", "-project", PROJECT, "-scheme", "Parallel", "-configuration", "Debug",
              "-derivedDataPath", derived, "-sdk", "iphonesimulator", "DEVELOPMENT_TEAM=",
              "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO"]
-    run(*build, "-destination", "generic/platform=iOS Simulator", "build-for-testing")
-    check_bundle(derived / "Build/Products/Debug-iphonesimulator/Parallel.app")
+    run(*build, "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG CALENDAR_CHECKS",
+        "-destination", "generic/platform=iOS Simulator", "build", timeout=420)
+    bundle = derived / "Build/Products/Debug-iphonesimulator/Parallel.app"
+    check_bundle(bundle)
     failures = []
     for family, device_type in pair.items():
         try:
-            exercise(family, device_type, runtime, build, output)
+            exercise(family, device_type, runtime, bundle, output)
         except Exception as error:
             print(f"{family}: {error}", file=sys.stderr)
             failures.append(family)
