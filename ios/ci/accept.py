@@ -167,7 +167,7 @@ def exercise(family, device_type, runtime, bundle, output, build):
         run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=360)
         if family == "iPad":
             run("xcrun", "simctl", "ui", udid, "content_size", "extra-large")
-        run("xcrun", "simctl", "install", udid, bundle)
+        run("xcrun", "simctl", "install", udid, bundle, timeout=240)
         data = Path(run("xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data", capture=True).strip())
         files = output / "screenshots"
         files.mkdir(exist_ok=True)
