@@ -74,7 +74,8 @@ def build(work):
         "-target", f"arm64-apple-macos{VERSION}", "-O", "-module-name", "Parallel",
         HERE / "main.swift", HERE / "Acceptance.swift", "-o", binary)
     run("file", binary)
-    run("lipo", "-verify_arch", "arm64", binary)
+    if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != "arm64":
+        raise RuntimeError("Expected an Apple Silicon executable")
     return binary
 
 

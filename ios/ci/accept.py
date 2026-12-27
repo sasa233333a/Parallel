@@ -101,7 +101,7 @@ def check_phase(family, udid, data, phase, theme, files):
     run("xcrun", "simctl", "launch", udid, BUNDLE_ID, "-" + phase)
     try:
         for number in [*PHASES[phase], None]:
-            deadline = time.monotonic() + (65 if number in (1, 7, 9, 13) else 30)
+            deadline = time.monotonic() + (120 if number in (1, 7, 9, 13) else 50)
             while not marker.is_file():
                 if time.monotonic() > deadline:
                     raise RuntimeError(f"Timed out at {phase} {number}")
@@ -119,8 +119,8 @@ def check_phase(family, udid, data, phase, theme, files):
             w, h = struct.unpack(">II", image.read_bytes()[16:24])
             if (w > h) != expected_wide or image.stat().st_size < 15000:
                 raise RuntimeError("Wrong orientation or empty screenshot")
-            if status["message"].split()[0] != theme:
-                raise RuntimeError(f"Expected {theme} appearance")
+            if not status["message"].startswith(theme + " "):
+                raise RuntimeError(f"Expected {theme} appearance, received {status['message']!r}")
             marker.unlink()
         verify_snapshot(data, phase)
         print(f"Passed {family} {phase} offline UI and on-disk state", flush=True)

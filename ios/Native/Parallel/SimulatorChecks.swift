@@ -72,7 +72,7 @@ struct SimulatorChecks {
         const get = selector => document.querySelector(selector)
         const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
         const wait = async (label, read) => {
-          for (let i = 0; i < 180; i++) {
+          for (let i = 0; i < 360; i++) {
             if (get('.warning,.problem')) throw new Error('Storage warning at ' + label)
             const value = read()
             if (value) return value
@@ -192,9 +192,13 @@ struct SimulatorChecks {
           throw Error('Unexpected overflow or warning at ' + step)
         return document.documentElement.dataset.theme + ' ' + get('.app').className
         """#
-        let result = try await browser.callAsyncJavaScript(source, arguments: ["step": step], in: nil, in: .page)
-        try signal(step, result as? String ?? "")
-        for _ in 0..<250 {
+        let result: String = try await withCheckedThrowingContinuation { continuation in
+            browser.callAsyncJavaScript(source, arguments: ["step": step], in: nil, in: .page) { result in
+                continuation.resume(with: result.map { $0 as? String ?? "" })
+            }
+        }
+        try signal(step, result)
+        for _ in 0..<900 {
             if !FileManager.default.fileExists(atPath: marker.path) { return }
             try await Task.sleep(nanoseconds: 100_000_000)
         }

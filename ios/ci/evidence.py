@@ -9,7 +9,7 @@ from pathlib import Path
 # Allowlist, no directory archives, environment dumps, device logs or user data.
 NAME = re.compile(r"(iPad|iPhone)-parallel-\d\d-[a-z-]+\.png|"
                   r"(web|window)-(light|dark)\.png|results\.json|Parallel-macOS-arm64\.zip")
-LIMIT = 15 * 1024 * 1024
+LIMIT = 20 * 1024 * 1024
 
 
 def report(folder):

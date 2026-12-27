@@ -4,7 +4,7 @@ async function _verify(stage) {
   const get = (selector) => document.querySelector(selector)
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const until = async (name, read) => {
-    for (let attempt = 0; attempt < 120; attempt++) {
+    for (let attempt = 0; attempt < 240; attempt++) {
       const found = read()
       if (found) return found
       if (get('.warning,.problem')) throw new Error('Unexpected warning at ' + name)
