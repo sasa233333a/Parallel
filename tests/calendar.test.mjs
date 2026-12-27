@@ -1395,7 +1395,7 @@ test('appearance clock handles a sunrise, sunset, page suspension, system change
   }
   const cleanup = bind('sun')
   assert.equal(root.theme, 'dark')
-  assert.equal(metas[0].content, '#18191c')
+  assert.equal(metas[0].content, '#18181a')
   wake()
   assert.equal(root.theme, 'light')
   assert.equal(metas[1].content, '#ffffff')

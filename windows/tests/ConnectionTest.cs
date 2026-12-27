@@ -17,7 +17,7 @@ namespace DualLog
         private bool guest;
         private const string Helpers = @"
           const el = sel => document.querySelector(sel);
-          const button = text => [...document.querySelectorAll('dialog button')].find(x => x.textContent.trim() === text);
+          const button = text => [...document.querySelectorAll('dialog button:enabled')].find(x => x.textContent.trim() === text);
           const click = x => { if (!x || x.disabled) throw Error('missing control'); x.click() };
           const fill = (selector, value) => {
             const input = el(selector);

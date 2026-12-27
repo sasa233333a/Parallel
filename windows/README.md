@@ -1,10 +1,12 @@
-# Parallel for Windows
+# Parallel for Windows 1.3.0
 
 从 [GitHub Releases](https://github.com/sasa233333a/Parallel/releases/latest) 下载安装包 `Parallel-Setup-x64.exe` 或名称含 `windows-x64` 的单文件版。需要 64 位 Windows、.NET Framework 4.8 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。本机已具备运行时就能离线首次启动。
 
 ## 本机日历
 
 打开即可使用。网页资源随 EXE 一起分发，默认没有同步地址。安装目录为 `%LOCALAPPDATA%\Programs\ParallelOpen`，开始菜单快捷方式为 Parallel Open。单文件版和安装版共享当前用户的 `%LOCALAPPDATA%\ParallelOpen` 数据。移动 EXE 不会携带日程，换机器时请先在账户页导出 JSON。
+
+主窗口左右侧栏共用玻璃效果和留白，顶部为窗口按钮预留相同高度。右栏采用 Apple Clock 风格的开放式计时区，点击直径 56 px 的播放键开始计时，计时中可以暂停、继续或停止。托盘小窗保留直径 36 个逻辑像素的圆形按钮。
 
 关闭主窗口会保留托盘图标。单击图标打开计时抽屉，双击打开日历，右键菜单可以彻底退出。
 

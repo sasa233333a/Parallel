@@ -145,11 +145,11 @@ async function mount(period, options = {}) {
       : options.editor
         ? h(Editor, { panel: options.editor })
         : options.finish
-          ? h(Finish, { original: options.finish })
+          ? h(Finish, { original: options.finish, confirmDiscard: options.confirmDiscard })
           : options.strip
             ? h(WeekStrip)
             : options.timer
-              ? h(TimerControls)
+              ? h(TimerControls, { compact: options.compactTimer })
               : period === 'day'
                 ? h(Timeline, props)
                 : h(CalendarViews, { ...props, data })
@@ -462,6 +462,9 @@ test('the local stopwatch ticks on elapsed seconds, catching up without writes a
   }
   const seen = await mount('day', { timer: true, extra: { timer, planner: { now: () => time } } })
   assert.equal(find('.counter').textContent, '00:00:59')
+  assert.equal(find('.timer-status').textContent, '10:58 开始')
+  assert.equal(find('.timer-panel').dataset.cat, 'study')
+  assert.equal(find('.timer-name').textContent, '复习功课')
   assert.ok(next.delay >= 250 && next.delay < 300)
   time += next.delay
   await act(async () => next.fn())
@@ -469,6 +472,29 @@ test('the local stopwatch ticks on elapsed seconds, catching up without writes a
   time += 73000
   await act(async () => dispatch(document, 'visibilitychange', {}))
   assert.equal(find('.counter').textContent, '00:02:13')
+  assert.deepEqual(seen.commits, [])
+})
+test('the clock asks before discarding and does not pause the timer', async () => {
+  const timer = { id: 't1', owner: 'me', value: startTimer(appointment, now - 5000) }
+  const seen = await mount('month', { timer: true, extra: { timer } })
+  assert.equal(find('.timer-discard').textContent, '放弃')
+  await click(find('.timer-discard'))
+  assert.deepEqual(seen.panels, [{ type: 'finish', timer, confirmDiscard: true }])
+  assert.deepEqual(seen.commits, [])
+})
+test('discarding from the clock only writes on confirmation', async () => {
+  const timer = { id: 't1', owner: 'me', value: startTimer(undefined, now - 5000) }
+  const seen = await mount('day', { finish: timer, confirmDiscard: true, entries: [timer] })
+  assert.deepEqual(seen.commits, [])
+  await click(find('.danger-fill'))
+  assert.deepEqual(seen.commits, [[timer.id, null, timer, '已放弃计时']])
+})
+test('remote timer changes invalidate an open discard confirmation', async () => {
+  const timer = { id: 't1', owner: 'me', value: startTimer(undefined, now - 5000) }
+  const changed = { ...timer, value: { ...timer.value, title: '新关联的事项' } }
+  const seen = await mount('day', { finish: timer, confirmDiscard: true, entries: [changed] })
+  assert.match(find('[role=status]').textContent, /计时状态已更改/)
+  assert.equal(all('.danger-fill').length, 0)
   assert.deepEqual(seen.commits, [])
 })
 test('paused timer keeps resume and finish available', async () => {
@@ -485,11 +511,26 @@ test('paused timer keeps resume and finish available', async () => {
   }
   const seen = await mount('year', { timer: true, extra: { timer } })
   assert.equal(find('.counter').textContent, '00:00:05')
-  assert.match(find('.timer-title').textContent, /已暂停/)
+  assert.equal(find('.timer-status').textContent, '已暂停')
   assert.equal(find('.timer-play').getAttribute('aria-label'), '继续')
   await click(find('.timer-stop'))
   assert.equal(seen.panels[0]?.type, 'finish')
   assert.equal(seen.panels[0]?.timer.id, 't1')
+})
+test('compact clock keeps the readout actionable and preserves the paused timer', async () => {
+  const timer = {
+    id: 't1',
+    owner: 'me',
+    value: { ...startTimer(appointment, now - 5000), since: null, ranges: [[now - 5000, now]] },
+  }
+  const seen = await mount('day', { timer: true, compactTimer: true, extra: { timer } })
+  assert.equal(find('.timer-title .counter').textContent, '00:00:05')
+  assert.match(find('.timer-title').getAttribute('aria-label'), /已暂停 00:00:05，关联事项/)
+  assert.equal(find('.timer-play').getAttribute('aria-label'), '继续')
+  assert.equal(find('.timer-stop').getAttribute('aria-label'), '完成并记录')
+  await click(find('.counter'))
+  assert.deepEqual(seen.panels, [{ type: 'timerLink', timerId: timer.id }])
+  assert.deepEqual(seen.commits, [])
 })
 test('the account opens the release notes for the downloaded installer', async () => {
   const opened = []

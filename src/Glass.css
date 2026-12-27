@@ -1,0 +1,234 @@
+/* Navigation and temporary surfaces only. Sample the content behind the
+   control. A separate masked one-pixel edge leaves the centre untinted. */
+:root {
+  --selection: light-dark(#007aff19, #62aaff30);
+  --rail-base: light-dark(#f5f5f7, #252527);
+  --rail-glass: light-dark(#f1f1f4b3, #2c2c2ea6);
+  --glass: light-dark(#f9f9fc82, #40404499);
+  --track-glass: light-dark(#e8e8ed94, #404045a6);
+  --sheet-glass: light-dark(#ffffffbf, #27272aa8);
+  --group-glass: light-dark(#ffffffc7, #ffffff12);
+  --glass-filter: blur(24px) saturate(190%);
+  --divider-glass: light-dark(#1c1c2415, #00000040);
+  /* Opposing glints fade before the midpoints. The second pass catches the
+     unlit parts of the edge, including on a plain white canvas. */
+  --rim: linear-gradient(145deg,
+    light-dark(white, #ffffff77) 4%, light-dark(#ffffffaf, #ffffff29) 22%,
+    transparent 42% 63%, light-dark(#ffffff6e, #ffffff1f) 80%,
+    light-dark(white, #ffffff59) 97%),
+    linear-gradient(35deg, light-dark(#33334416, #ffffff1f), transparent 50%,
+      light-dark(#33334410, #ffffff1a));
+  --lift: 0 0 0 1px var(--divider-glass),
+    0 1px 3px light-dark(#00000009, #00000026),
+    0 4px 14px light-dark(#10101810, #00000033);
+  --shadow: 0 0 0 1px var(--divider-glass),
+    0 3px 8px #00000012, 0 18px 54px light-dark(#00000026, #00000066);
+  --thumb-shadow: 0 0 0 0.5px light-dark(#00000020, #ffffff29), 0 2px 5px #0002;
+}
+
+.sidebar,
+.right,
+.pad-rail,
+.bottom,
+.sheet,
+.picker-menu,
+.period-segment,
+.app:is(.pad, .phone) :is(.period-switch .step, .calendar-toolbar .tools .icon, .calendar-toolbar .date-controls)::before,
+.app:is(.full, .medium) :is(.date-controls, .tools > .icon) {
+  backdrop-filter: var(--glass-filter);
+}
+.sidebar,
+.right,
+.pad-rail {
+  background: var(--rail-glass);
+  box-shadow: var(--lift);
+  z-index: 1;
+}
+.bottom {
+  background: var(--glass);
+  box-shadow: var(--lift), 0 6px 24px #0001;
+}
+/* Transient highlights belong to the circular controls, never the inspector. */
+@media (hover: hover) and (prefers-reduced-transparency: no-preference) {
+  .right .timer-buttons button:hover:enabled {
+    box-shadow: inset 0 1px light-dark(#fff, #ffffff40), 0 2px 6px #0000000d;
+    background-color: color-mix(in srgb, currentColor 18%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: no-preference) {
+  .right .timer-buttons button:active:enabled {
+    box-shadow: inset 0 0 0 1px light-dark(#fff, #ffffff52);
+    background-color: color-mix(in srgb, currentColor 12%, var(--glass));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .running .recording {
+    animation: clock-pulse 2.4s ease-in-out infinite;
+  }
+}
+@keyframes clock-pulse {
+  50% {
+    opacity: 0.54;
+  }
+}
+.period-segment {
+  background: var(--track-glass);
+  box-shadow: var(--lift);
+}
+.app:is(.pad, .phone) :is(.period-switch .step, .calendar-toolbar .tools .icon, .calendar-toolbar .date-controls)::before {
+  content: '';
+  position: absolute;
+  inset: var(--face-inset);
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--glass);
+  box-shadow: var(--lift);
+}
+.app:is(.full, .medium) :is(.date-controls, .tools > .icon) {
+  position: relative;
+  background: var(--glass);
+  box-shadow: var(--lift);
+}
+
+/* Keep the outline independent of layout borders and pointer hit testing. */
+@supports (mask-composite: exclude) {
+  :is(.sidebar, .right, .pad-rail, .bottom, .sheet, .picker-menu, .period-segment, .week-ghost-range)::after,
+  .app:is(.pad, .phone) :is(.period-switch .step, .calendar-toolbar .tools .icon, .calendar-toolbar .date-controls)::after,
+  .app:is(.full, .medium) :is(.date-controls, .tools > .icon)::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: var(--face-inset, 0);
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--rim);
+    mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    mask-composite: exclude;
+  }
+  .picker-menu::after {
+    inset: -1px;
+  }
+  :is(.sidebar, .right, .pad-rail)::after {
+    opacity: 0.65;
+  }
+  @container (width >= 7em) {
+    .week-ghost-range::after {
+      content: none;
+    }
+  }
+}
+
+/* Keep the extra scroll area above the 24-hour plane. The sticky heads and
+   drag handlers share the same offset. Extra filter/warning rows stay in flow. */
+.app:is(.full, .medium) .calendar-toolbar + :is(.day-scroll, .view-week:has(.week-canvas)) {
+  --underlap: var(--bar);
+  margin-top: calc(-1 * var(--underlap));
+}
+.app:is(.full, .medium) .calendar-toolbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--page) 66%, transparent);
+  backdrop-filter: blur(16px);
+}
+.track-head,
+.week-head {
+  background: color-mix(in srgb, var(--page) 70%, transparent);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+
+/* The knob grows around its own centre, independently of its checked offset. */
+@media (hover: hover) {
+  .app:is(.full, .medium) .tools > .icon:hover,
+  .date-controls > button:hover {
+    background-color: var(--fill);
+  }
+  .app:is(.pad, .phone) :is(.period-switch .step, .calendar-toolbar .tools .icon, .calendar-toolbar .date-controls > button):hover {
+    background-color: transparent;
+    color: var(--ink);
+  }
+  .switch:hover::after,
+  .period-segment:has(button:hover)::before {
+    scale: 1.035;
+  }
+}
+@media (prefers-reduced-transparency: no-preference) {
+  /* Use a separate edge layer. Masking the scroller itself would prevent
+     the sticky head from blurring the events that pass underneath it. */
+  .phone .stage:has(> .day-scroll)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--dock-space);
+    pointer-events: none;
+    background: var(--page);
+    mask-image: linear-gradient(transparent, #0007 72%, black);
+  }
+  .switch:active::after,
+  .period-segment:has(button:active)::before,
+  .segments button:active,
+  .bottom .tabs button:active {
+    background: light-dark(#ffffffae, #ffffff50) padding-box;
+    backdrop-filter: blur(6px) saturate(190%);
+    box-shadow: var(--thumb-shadow), inset 0 0 0 1px #fffa;
+    scale: 1.045 1.08;
+  }
+  .switch:active::after {
+    scale: 1.12 1.04;
+  }
+  .text-size-slider input:active {
+    --thumb-fill: #ffffffac;
+    --thumb-filter: blur(5px) saturate(180%);
+    --thumb-shadow: 0 1px 6px #0003, inset 0 0 0 1px #fffd;
+    --thumb-scale: 1.12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after,
+  .period-segment::before,
+  .bottom .tabs button,
+  .segments button {
+    scale: none !important;
+  }
+  button:active {
+    transform: none !important;
+  }
+  .text-size-slider input:active {
+    --thumb-scale: 1;
+  }
+  .text-size-slider input::-webkit-slider-thumb {
+    transition: none;
+  }
+  .text-size-slider input::-moz-range-thumb {
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-filter: none;
+    --rail-glass: var(--rail-base);
+    --glass: light-dark(#fff, #38383b);
+    --track-glass: var(--segment-track);
+    --sheet-glass: light-dark(#f5f5f7, #262628);
+    --group-glass: light-dark(#fff, #343436);
+    --rim: none;
+  }
+  .app:is(.full, .medium) .calendar-toolbar::before,
+  .track-head,
+  .week-head {
+    background: var(--page);
+    backdrop-filter: none;
+  }
+  .sheet::backdrop {
+    backdrop-filter: none;
+  }
+  .period-segment::before {
+    background: var(--segment-selected);
+  }
+  :is(.time-block, .week-event) {
+    --event-base: var(--page);
+  }
+}

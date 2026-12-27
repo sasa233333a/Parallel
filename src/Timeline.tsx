@@ -3,7 +3,7 @@ import { dragSpan, retime } from './calendar.ts'
 import { laneStyle, plannedTime } from './CalendarActions.tsx'
 import { PlanTail, ResizeHandles } from './BlockEdges.tsx'
 import { blockDrag, useBlockDragEvents, type BlockDrag } from './useBlockDrag.ts'
-import { holdDelay } from './navigation.ts'
+import { bottomInset, holdDelay } from './navigation.ts'
 import type { Focus } from './navigation.ts'
 import { usePageSwipe } from './usePageSwipe.ts'
 import {
@@ -369,10 +369,13 @@ export function Timeline({
   const dragging = useRef<Gesture | null>(null),
     suppress = useRef(0)
   const didPosition = useRef(false)
+  function visibleHeight(sc: HTMLElement) {
+    return sc.clientHeight - (paper.current?.offsetTop ?? 0) - bottomInset(sc)
+  }
   const swipe = usePageSwipe((step) => {
     const sc = scroll.current
     if (!sc || dragging.current?.ready) return
-    const visible = sc.clientHeight - (paper.current?.offsetTop ?? 0)
+    const visible = visibleHeight(sc)
     turn(step, (sc.scrollTop + Math.max(28, visible * 0.3)) / unit)
   })
   const compactNow = now
@@ -407,7 +410,7 @@ export function Timeline({
           : Number.isFinite(first)
             ? dayMinutes(first, day)
             : prefs.wake * 60
-    const space = sc.clientHeight - (paper.current?.offsetTop || 0)
+    const space = visibleHeight(sc)
     const top = Math.max(0, target * unit - Math.max(28, space * 0.3))
     sc.scrollTo({
       top,
@@ -441,9 +444,9 @@ export function Timeline({
   useLayoutEffect(() => {
     const sc = scroll.current!,
       col = mine.current!
-    let space = sc.clientHeight - (paper.current?.offsetTop || 0)
+    let space = visibleHeight(sc)
     const update = () => {
-      const current = sc.clientHeight - (paper.current?.offsetTop || 0)
+      const current = visibleHeight(sc)
       setTrackWidth(col.clientWidth)
       resize(space, current, sc.scrollTop)
       space = current
@@ -515,8 +518,8 @@ export function Timeline({
     const sc = scroll.current
     if (sc) {
       const r = sc.getBoundingClientRect()
-      if (y < r.top + 76) sc.scrollTop -= 10
-      if (y > r.bottom - 32) sc.scrollTop += 10
+      if (y < r.top + (paper.current?.offsetTop ?? 56) + 20) sc.scrollTop -= 10
+      if (y > r.bottom - bottomInset(sc) - 32) sc.scrollTop += 10
     }
     const b = g.block
     let start: number, end: number

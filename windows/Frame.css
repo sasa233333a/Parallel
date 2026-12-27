@@ -3,7 +3,24 @@
 #root .app {
   --win-keys: 136px;
   --win-title: 48px;
+  /* Both panels start below the native caption buttons. */
+  --panel-pad-top: calc(var(--win-title) - var(--panel-gap));
+  --panel-header-height: 24px;
   --bar: var(--win-title);
+}
+/* Share the caption row. Native buttons still occupy only the top 48px. */
+@media (height > 540px) {
+  #root .app:is(.full, .medium) {
+    --bar: calc(var(--win-title) + var(--space-3));
+  }
+}
+/* Match the native timer drawer's track and inset thumb. */
+#root .app .period-segment {
+  border-radius: var(--rad-group);
+}
+#root .app .period-segment button,
+#root .app .period-segment::before {
+  border-radius: calc(var(--rad-group) - var(--control-inset));
 }
 #root .app :is(.brand, .toolbar, .right > .timer-panel) {
   -webkit-app-region: drag;
@@ -16,40 +33,7 @@
   app-region: no-drag;
 }
 #root .app .brand img { -webkit-user-drag: none; }
-#root .app .brand { font-size: var(--text-headline); gap: 9px; }
-#root .app .brand img { width: 24px; height: 24px; }
-
-/* Keep the numeric clock and its actions together. Only the task name
-   competes for space with the window keys. */
-#root .app .right > .timer-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: var(--win-title) 56px;
-  gap: 0 6px;
-  padding: 0;
-  min-height: 0;
-}
-#root .app .right .timer-copy { display: contents; }
-#root .app .right .timer-title {
-  grid-column: 1 / -1;
-  max-width: calc(100% - var(--win-keys) + 10px);
-  font-size: var(--text-footnote);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#root .app .right .timer-title:has(.timer-name) {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-#root .app .right .recording { flex: none; margin-right: 2px; }
-#root .app .right .timer-name { overflow: hidden; text-overflow: ellipsis; }
-#root .app .right .counter { grid-column: 1; }
-#root .app .right .timer-buttons { grid-column: 2; margin: 0; }
-@media (height <= 540px) {
-  #root .app .right > .timer-panel { grid-template-rows: var(--win-title) 46px; }
-}
+#root .app .brand { font-size: var(--text-headline); }
 
 /* Without the review column the window controls share the date row.
    Conserve room for navigation at intermediate and portrait sizes. */
@@ -60,8 +44,12 @@
 #root .app.pad .toolbar .period-segment { width: 145px; }
 #root .app.pad .toolbar .date-button { font-size: var(--text-headline); gap: 4px; }
 #root .app.pad .toolbar .date-controls > .icon { width: 27px; }
-#root .app.pad .toolbar .tools > .icon { width: 36px; height: 36px; min-height: 36px; }
-#root .app.pad .toolbar .tools .create { border: none; }
+#root .app:is(.pad, .phone) .toolbar .tools > .icon {
+  --face-inset: 0px;
+  width: var(--action-size);
+  height: var(--action-size);
+  min-height: var(--action-size);
+}
 #root .app.pad .toolbar .tools { gap: 2px; }
 @container stage (width < 670px) {
   #root .app.pad .toolbar:has(.period-switch) {
@@ -101,15 +89,13 @@
   }
   #root .app.phone .calendar-toolbar .date-controls { left: 5px; margin: 0; }
   #root .app.phone .calendar-toolbar .tools { right: 5px; }
-  #root .app.phone .calendar-toolbar .tools .icon { width: 36px; height: 36px; min-height: 36px; }
-  #root .app.phone .calendar-toolbar .tools .create { border: none; }
   #root .app.phone .calendar-toolbar .tools { height: 44px; }
   #root .app.phone .stage > .period-switch {
     padding: 0 80px 4px 50px;
     gap: 1px;
     grid-template-columns: 27px minmax(0, 1fr) 27px;
   }
-  #root .app.phone .stage > .period-switch .step { width: 27px; }
+  #root .app.phone .stage > .period-switch .step { width: 27px; --face-inset: 9px 0; }
   #root .app.phone .stage > .period-switch .period-segment button { font-size: var(--text-body); }
   #root .app.phone .week-range { display: none; }
   #root .app.phone .week-narrow { display: inline; }

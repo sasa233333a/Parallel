@@ -1,7 +1,7 @@
 import type { PointerEvent as PointerStart, TouchEvent as TouchStart } from 'react'
 import { key, nextStart, slotDraft, spanText } from './model.ts'
 import type { Entry, Task } from './model.ts'
-import { holdDelay } from './navigation.ts'
+import { bottomInset, holdDelay } from './navigation.ts'
 import { errorMessage, viewRows } from './sync.ts'
 import { useDesk, useSaveToCalendar } from './workspace.ts'
 
@@ -114,13 +114,14 @@ export function useTaskDrag() {
         if (minute !== null && scroll) {
           const unit = rect.height / 1440
           const bounds = scroll.getBoundingClientRect()
+          const visibleBottom = bounds.bottom - bottomInset(scroll)
           const edge = scroll
             .querySelector('.track-head,.week-head')!
             .getBoundingClientRect().bottom
           top = Math.max(edge, rect.top + minute * unit)
           bottom = Math.min(
             rect.bottom,
-            bounds.bottom,
+            visibleBottom,
             rect.top + (minute + task.value.duration) * unit,
           )
           const slot = slotDraft(date, minute, planner.now(), task.value.duration, task.value)
@@ -128,7 +129,7 @@ export function useTaskDrag() {
             slot.kind === 'plan'
               ? spanText([slot.start, slot.end]) + ' · 计划'
               : spanText(slot.ranges[0]) + ' · 补记'
-          const dy = y < edge + 36 ? -7 : y > bounds.bottom - 36 ? 7 : 0
+          const dy = y < edge + 36 ? -7 : y > visibleBottom - 36 ? 7 : 0
           const dx = x < bounds.left + 62 ? -6 : x > bounds.right - 26 ? 6 : 0
           if (dy || dx) scroll.scrollBy(dx, dy)
         } else detail.textContent = date.slice(5).replace('-', '/') + ' · 选择时间'

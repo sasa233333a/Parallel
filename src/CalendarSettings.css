@@ -1,29 +1,22 @@
 /* One label column and a shared trailing edge for each of the three groups. */
 .sheet:has(.calendar-settings) {
-  --setting-card: var(--page);
-  --setting-separator: var(--soft);
-  background: var(--group);
-}
-:root[data-theme='dark'] .sheet:has(.calendar-settings) {
-  --setting-card: var(--group);
-  --setting-separator: var(--border);
-  background: var(--page);
+  --setting-card: var(--group-glass);
+  --setting-separator: var(--divider);
 }
 .sheet:has(.calendar-settings) .sheet-head .icon {
-  background: var(--setting-card);
+  background-color: var(--setting-card);
 }
 .calendar-settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  --row-padding: 14px;
-  --row-height: 50px;
+  gap: var(--space-4);
+  --row-padding: var(--field-pad);
   --setting-width: min(65%, 224px);
-  --setting-height: 38px;
 }
 .setting-group {
   background: var(--setting-card);
-  border-radius: var(--rad);
+  box-shadow: 0 0 0 1px light-dark(#00000006, #ffffff08);
+  border-radius: var(--rad-group);
 }
 .setting-row {
   display: flex;
@@ -32,9 +25,9 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  min-height: var(--row-height);
-  padding: 6px var(--row-padding);
-  gap: 8px;
+  min-height: calc(var(--field-height) + 2 * var(--space-2));
+  padding: var(--space-2) var(--row-padding);
+  gap: var(--space-2);
   font-size: var(--text-body);
   font-weight: 450;
   line-height: 1.4;
@@ -42,12 +35,12 @@
   border-radius: 0;
 }
 .setting-row:first-child {
-  border-start-start-radius: var(--rad);
-  border-start-end-radius: var(--rad);
+  border-start-start-radius: var(--rad-group);
+  border-start-end-radius: var(--rad-group);
 }
 .setting-row:last-child {
-  border-end-start-radius: var(--rad);
-  border-end-end-radius: var(--rad);
+  border-end-start-radius: var(--rad-group);
+  border-end-end-radius: var(--rad-group);
 }
 .setting-row + .setting-row::before {
   content: '';
@@ -58,12 +51,11 @@
 }
 .setting-row > svg {
   color: var(--secondary);
-  width: 16px;
-  height: 16px;
+  width: var(--icon-small);
+  height: var(--icon-small);
 }
 .setting-row .segments {
   width: var(--setting-width);
-  min-height: var(--setting-height);
   min-width: 0;
 }
 .hour-range {
@@ -71,7 +63,7 @@
   grid-template-columns: 1fr auto 1fr;
   width: var(--setting-width);
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--secondary);
 }
 .sun-location > span {
@@ -88,7 +80,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  padding-block: 12px 8px;
+  padding-block: var(--space-3) var(--space-2);
 }
 .text-size-heading,
 .text-size-control {
@@ -101,7 +93,7 @@
   font-weight: 400;
 }
 .text-size-control {
-  gap: 12px;
+  gap: var(--space-3);
   color: var(--ink2);
   font-size: var(--text-caption);
   font-weight: 500;
@@ -110,8 +102,7 @@
   font-size: var(--text-title-lg);
 }
 .text-size-slider {
-  --thumb: 26px;
-  --thumb-shadow: 0 0 0 0.5px #0002, 0 2px 5px #0002;
+  --thumb: var(--knob);
   position: relative;
   flex: 1;
   min-width: 0;
@@ -121,7 +112,7 @@
   inset: 0 calc(var(--thumb) / 2);
   margin: auto;
   height: 4px;
-  border-radius: var(--pill);
+  border-radius: var(--rad-pill);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -131,7 +122,7 @@
 .text-size-track i {
   position: absolute;
   height: 100%;
-  border-radius: inherit;
+  border-radius: var(--rad-pill);
   background: var(--blue);
 }
 .text-size-track span {
@@ -139,7 +130,7 @@
   width: 8px;
   height: 8px;
   margin-inline: -4px;
-  border-radius: 50%;
+  border-radius: var(--rad-circle);
   background: color-mix(in srgb, var(--secondary) 60%, var(--setting-card));
 }
 .text-size-track .filled {
@@ -149,7 +140,7 @@
   position: relative;
   z-index: 2;
   appearance: none;
-  height: 44px;
+  height: var(--touch-size);
   padding: 0;
   border: 0;
   background: transparent;
@@ -160,16 +151,22 @@
   appearance: none;
   width: var(--thumb);
   height: var(--thumb);
-  border-radius: 50%;
-  background: white;
+  border-radius: var(--rad-circle);
+  background: var(--thumb-fill, white);
+  backdrop-filter: var(--thumb-filter, none);
+  scale: var(--thumb-scale, 1);
+  transition: scale 0.2s var(--spring);
   box-shadow: var(--thumb-shadow);
 }
 .text-size-slider input::-moz-range-thumb {
   width: var(--thumb);
   height: var(--thumb);
   border: 0;
-  border-radius: 50%;
-  background: white;
+  border-radius: var(--rad-circle);
+  background: var(--thumb-fill, white);
+  backdrop-filter: var(--thumb-filter, none);
+  scale: var(--thumb-scale, 1);
+  transition: scale 0.2s var(--spring);
   box-shadow: var(--thumb-shadow);
 }
 .text-size-slider input:is(:hover, :active) {
@@ -194,15 +191,8 @@
   }
 }
 @media (max-width: 659px), (max-height: 520px) {
-  .calendar-settings {
-    --row-height: 56px;
-    --setting-height: 44px;
-  }
   .setting-row {
     font-size: var(--text-title);
-  }
-  .setting-row .segments button {
-    min-height: 38px;
   }
 }
 @media (min-width: 660px) and (max-height: 560px) {
@@ -213,7 +203,7 @@
   }
   .calendar-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-3);
   }
   .setting-group {
     display: grid;
@@ -229,16 +219,11 @@
 }
 @media (min-width: 660px) and (max-height: 360px) {
   .calendar-settings {
-    --row-height: 50px;
-    --setting-height: 38px;
-  }
-  .setting-row .segments button {
-    min-height: 32px;
+    --field-height: var(--action-size);
   }
 }
 @media (max-width: 359px), (min-width: 660px) and (max-width: 720px) and (max-height: 560px) {
   .calendar-settings {
-    --row-padding: 12px;
     --setting-width: 66%;
   }
   .setting-row {

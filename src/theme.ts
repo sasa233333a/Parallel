@@ -18,7 +18,7 @@ export function bindAppearance(
     const shade = themeAt(theme, sunPlace, time, system.matches)
     const root = page.documentElement
     if (root.dataset.theme !== shade) root.dataset.theme = shade
-    for (const node of meta) node.content = shade === 'dark' ? '#18191c' : '#ffffff'
+    for (const node of meta) node.content = shade === 'dark' ? '#18181a' : '#ffffff'
     if (place && !page.hidden) {
       // Catch a clock change on the next minute. At dusk or dawn wake at the crossing itself.
       const limit = time + 60_000

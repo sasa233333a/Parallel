@@ -1,7 +1,7 @@
 .use-position.line > svg:first-child {
   color: var(--blue);
-  width: 18px;
-  height: 18px;
+  width: var(--icon);
+  height: var(--icon);
 }
 .use-position.line > svg:last-child:not(:first-child) {
   margin-left: auto;
@@ -15,27 +15,24 @@
 }
 .place-search {
   position: sticky;
-  top: -2px;
-  padding: 2px 0 10px;
-  background: var(--page);
+  top: 0;
+  padding-bottom: var(--space-2);
+  background: var(--rail-base);
   z-index: 1;
 }
 .place-search input[type='search'] {
   width: 100%;
-  padding-left: 34px;
-  background: var(--group);
-  border-color: transparent;
-  height: 38px;
-  border-radius: var(--rad);
+  padding-left: var(--action-size);
 }
 .place-search svg {
   position: absolute;
-  top: 12px;
-  left: 11px;
+  top: calc(var(--field-height) / 2);
+  translate: 0 -50%;
+  left: var(--field-pad);
   color: var(--secondary);
   pointer-events: none;
-  width: 17px;
-  height: 17px;
+  width: var(--icon-small);
+  height: var(--icon-small);
 }
 .line.use-position {
   justify-content: flex-start;
@@ -46,19 +43,19 @@
 }
 .city-list .line[aria-pressed='true'] svg {
   color: inherit;
-  height: 17px;
-  width: 17px;
+  height: var(--icon);
+  width: var(--icon);
 }
 .sun-help,
 .geo-credit {
   display: block;
-  padding: 0 2px 13px;
+  padding: 0 2px var(--space-3);
 }
 .sun-help + .city-list {
-  border-top: 1px solid var(--soft);
+  border-top: var(--rule);
 }
 .city-list button {
-  scroll-margin-top: 50px;
+  scroll-margin-top: calc(var(--field-height) + var(--space-2));
 }
 .place-missing {
   padding: 20px 0;
@@ -66,7 +63,7 @@
 }
 .geo-credit {
   font-size: var(--text-caption);
-  margin-top: 13px;
+  margin-top: var(--space-3);
 }
 .geo-credit a {
   color: inherit;
@@ -95,6 +92,6 @@
 }
 .sun-places .geo-credit {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: var(--space-3);
   padding-bottom: 0;
 }

@@ -5,6 +5,11 @@ import type { Period } from './calendar.ts'
 export type Focus = { serial: number; at?: number; step?: number }
 export const holdDelay = 360
 
+// The floating phone tab bar covers the scroll view's bottom padding.
+export function bottomInset(scroll: HTMLElement) {
+  return parseFloat(window.getComputedStyle(scroll).paddingBottom) || 0
+}
+
 export function layoutFor(width: number, height: number) {
   // A phone in landscape still needs the same navigation and selected tab as in portrait.
   if (width >= 540 && width < 1140 && height <= 500) return 'pad'

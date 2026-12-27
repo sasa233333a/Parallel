@@ -57,6 +57,7 @@ import { bindAppearance } from './theme.ts'
 import { useViewPrefs } from './viewPrefs.ts'
 import './App.css'
 import './Calendar.css'
+import './Glass.css'
 
 const planner = new Planner()
 const boot = planner.init()
@@ -88,7 +89,7 @@ function Modal({ panel }: { panel: Panel }) {
     case 'import':
       return <ImportPanel />
     case 'finish':
-      return <Finish original={panel.timer} />
+      return <Finish original={panel.timer} confirmDiscard={panel.confirmDiscard} />
     case 'timerLink':
       return <TimerLink timerId={panel.timerId} />
     case 'together':
@@ -442,27 +443,29 @@ function App() {
           : ''
   return (
     <Context.Provider value={desk}>
-      <div className={'app ' + mode + (timer ? ' timing' : '')}>
+      <div className={'app ' + mode}>
         {full && (
           <aside className="sidebar">
-            <div className="brand">
-              <img src="/favicon.svg" alt="" />
-              Parallel
+            <div className="sidebar-body">
+              <div className="brand">
+                <img src="/favicon.svg" alt="" />
+                Parallel
+              </div>
+              {period === 'month' || period === 'year' ? (
+                <LabelSidebar />
+              ) : (
+                <Month key={day + locate.serial} />
+              )}
+              <Tasks />
+              <Status />
             </div>
-            {period === 'month' || period === 'year' ? (
-              <LabelSidebar />
-            ) : (
-              <Month key={day + locate.serial} />
-            )}
-            <Tasks />
-            <Status />
           </aside>
         )}
         {mode === 'pad' && (
           <div className="pad-rail">
             <Status slim />
             {nav}
-            <TimerControls />
+            <TimerControls compact />
           </div>
         )}
         <main className="stage">
@@ -616,7 +619,7 @@ function App() {
         {phone ? (
           <div className="bottom">
             {nav}
-            <TimerControls />
+            <TimerControls compact />
           </div>
         ) : (
           !compact && (

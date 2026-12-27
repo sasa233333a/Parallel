@@ -776,7 +776,10 @@ export function Editor({ panel }: { panel: Extract<Panel, { type: 'editor' }> })
   )
 }
 
-export function Finish({ original }: { original: Entry<Timer> }) {
+export function Finish({
+  original,
+  confirmDiscard = false,
+}: { original: Entry<Timer>; confirmDiscard?: boolean }) {
   const { entries, me, commit, close, now, goto, planner } = useDesk()
   const saveToCalendar = useSaveToCalendar()
   const current = ofKind(entries, 'timer').find((row) => row.id === original.id && row.owner === me)
@@ -800,13 +803,13 @@ export function Finish({ original }: { original: Entry<Timer> }) {
   const chooseCustom = custom || !plans.length
   const chosen = chooseCustom ? undefined : plans.find((r) => r.id === target)
   useEffect(() => {
-    if (pausedOnOpen.current) return
+    if (confirmDiscard || pausedOnOpen.current) return
     pausedOnOpen.current = true
     if (current?.value.since)
       void commit(current.id, toggleTimer(current.value, planner.now()), current).catch((e) =>
         setError(errorMessage(e)),
       )
-  }, [current, commit, planner])
+  }, [confirmDiscard, current, commit, planner])
   async function removePart(start: number) {
     if (busy || !current || v.since || v.ranges.length < 2) return
     setBusy(true)
@@ -847,6 +850,29 @@ export function Finish({ original }: { original: Entry<Timer> }) {
     } finally {
       setBusy(false)
     }
+  }
+  if (confirmDiscard) {
+    const changed = !current || JSON.stringify(current.value) !== JSON.stringify(original.value)
+    return (
+      <Sheet title="放弃计时？" close={close}>
+        {changed ? (
+          <p role="status">计时状态已更改，请重新打开。</p>
+        ) : (
+          <div className="form-stack">
+            <p>「{v.title}」的全部计时片段都将被放弃。</p>
+            <Failure message={error} />
+            <div className="form-actions">
+              <button type="button" className="secondary" disabled={busy} onClick={close}>
+                取消
+              </button>
+              <button type="button" className="danger-fill" disabled={busy} onClick={() => void action('discard')}>
+                确认放弃
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+    )
   }
   return (
     <Sheet title="保存计时记录" close={close}>

@@ -16,7 +16,7 @@ export type Panel =
       fixedSpan?: boolean
       explicitKind?: boolean
     }
-  | { type: 'finish'; timer: Entry<Timer> }
+  | { type: 'finish'; timer: Entry<Timer>; confirmDiscard?: boolean }
   | { type: 'timerLink'; timerId?: string }
   | { type: 'overlap'; ids: string[]; who: string }
   | { type: 'account'; code?: string; connect?: boolean }

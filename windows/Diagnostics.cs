@@ -260,7 +260,7 @@ namespace DualLog
                   const app = document.querySelector('.app'), title = app.querySelector('.toolbar');
                   const box = el => el.getBoundingClientRect();
                   const bad = [];
-                  const controls = [...app.querySelectorAll('.toolbar button,.timer-buttons button,.right .counter,.right .timer-title,.brand,.period-segment button,.period-switch .step')].filter(el => box(el).width);
+                  const controls = [...app.querySelectorAll('.toolbar button,.timer-panel button,.right .counter,.brand,.period-segment button,.period-switch .step')].filter(el => box(el).width);
                   for (const el of controls) {
                     const r = box(el);
                     if (r.top * devicePixelRatio < KEYHEIGHT - 1 && r.right * devicePixelRatio > KEYLEFT + 1) bad.push((el.className || el.textContent) + ':caption');
@@ -271,8 +271,22 @@ namespace DualLog
                   if (getComputedStyle(title).webkitAppRegion !== 'drag') bad.push('drag-missing');
                   const date = app.querySelector('.date-button');
                   if (!date || box(date).width < 64 || date.scrollWidth > date.clientWidth + 1) bad.push('date');
-                  const head = app.querySelector('.track-head'), timer = app.querySelector('.right .timer-panel');
-                  if (head && timer && Math.abs(box(head).bottom - box(timer).bottom) > 2) bad.push('alignment');
+                  const timer = app.querySelector('.right .timer-panel');
+                  if (timer) {
+                    const rail = box(timer.parentElement), clock = box(timer), style = getComputedStyle(timer);
+                    const button = timer.querySelector('.timer-play'), play = box(button);
+                    const digits = timer.querySelector('.counter');
+                    const centered = r => Math.abs((r.left + r.right - rail.left - rail.right) / 2) < 1;
+                    if (clock.height < rail.height * .26 - 1 || clock.height > rail.height * .32 + 1) bad.push('clock-height');
+                    const tasks = app.querySelector('.sidebar .tasks');
+                    if (style.backgroundImage !== 'none' || style.boxShadow !== 'none' ||
+                        !centered(clock) || Math.abs(clock.top - rail.top) > 1) bad.push('clock-surface');
+                    if (style.borderBottomStyle !== 'solid' || (tasks && style.borderBottom !==
+                        getComputedStyle(tasks).borderTop)) bad.push('clock-separator:' + style.borderBottom);
+                    if (!centered(box(digits)) || digits.scrollWidth > digits.clientWidth + 1) bad.push('clock-readout');
+                    if (!centered(play) || play.width !== play.height || play.width !== 56 ||
+                        getComputedStyle(button).borderRadius !== '50%') bad.push('clock-action');
+                  }
                   return bad;
                 })()".Replace("KEYLEFT", keys[0].Left.ToString()).Replace("KEYHEIGHT", max.Height.ToString()));
 #if FRAME_PREVIEW
@@ -298,7 +312,7 @@ namespace DualLog
                 })()");
                 var radius = TimerDrawer.ControlRadius;
                 var inset = TimerDrawer.ControlInset;
-                if (corners != "[" + String.Join(",", new[] { TimerDrawer.ActionSize, TimerDrawer.ActionSize,
+                if (corners != "[" + String.Join(",", new[] { width >= 900 && height > 500 ? 56 : TimerDrawer.ActionSize, TimerDrawer.ActionSize,
                     radius, radius - inset, inset, inset, TimerDrawer.SurfaceInset }) + "]")
                 {
                     Console.WriteLine("Unexpected button geometry " + width + " " + corners);
