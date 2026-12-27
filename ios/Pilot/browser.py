@@ -45,7 +45,19 @@ def snap(page, case, name):
         const scrollChild=selector==='.calendar-settings' && el.closest('.sheet-body')?.scrollHeight>0
         if (rect[0]<-1 || rect[4]>innerWidth+1 || (!scrollChild && (rect[1]<-1 || rect[5]>innerHeight+1)))
           report.errors.push('outside '+selector+': '+rect)
-        if (el.scrollWidth>el.clientWidth+2) report.errors.push('overflow '+selector+' '+(el.scrollWidth-el.clientWidth))
+        // The right-hand artwork sits beside the button group. Its boundary
+        // is the entire timer panel. Check both edges and every active action.
+        const art=selector==='.timer-buttons' && el.querySelector(':scope > .timer-companion')
+        if (art) {
+          const box=dims(art), panel=dims(el.closest('.timer-panel'))
+          if (box[2]<1 || box[0]<panel[0]-1 || box[4]>panel[4]+1 || box[1]<panel[1]-1 || box[5]>panel[5]+1)
+            report.errors.push('art outside panel '+box)
+          for (const button of el.querySelectorAll('button:not([aria-hidden="true"])')) {
+            const b=dims(button)
+            if (b[0]<rect[0]-1 || b[4]>rect[4]+1 || (box[0]<b[4] && b[0]<box[4] && box[1]<b[5] && b[1]<box[5]))
+              report.errors.push('timer control collision '+b)
+          }
+        } else if (el.scrollWidth>el.clientWidth+2) report.errors.push('overflow '+selector+' '+(el.scrollWidth-el.clientWidth))
       }
       for(const el of document.querySelectorAll('.calendar-toolbar button,.timer-buttons button,.tabs button')) {
         if(!el.offsetWidth || el.getAttribute('aria-hidden')==='true') continue
@@ -180,15 +192,24 @@ def journey(context, case):
     snap(page, case, "04-long-title")
     press(page, "今天")
     expect(revised).to_have_count(0)
+    skin = "bear" if case in ("phone", "desktop", "landscape") else "capoo"
+    press(page, "日历显示")
+    expect(page.locator('.skin-choices input[value="classic"]')).to_be_checked()
+    page.locator('.skin-choices input[value="' + skin + '"]').check()
+    snap(page, case, "skin")
+    press(page, "关闭")
+    expect(page.locator(".timer-panel")).to_have_attribute("data-skin", skin)
     press(page, "开始计时")
     expect(page.locator(".timer-panel.running")).to_be_visible()
     page.wait_for_timeout(1100)
+    expect(page.locator(".activity")).to_have_attribute("aria-label", re.compile("计时中 .*秒"))
     snap(page, case, "05-running")
     press(page, "暂停")
     expect(page.locator('.timer-play[aria-label="继续"]')).to_be_visible()
     snap(page, case, "06-paused")
     page.close()
     page = open_calendar(context, case)
+    expect(page.locator(".timer-panel")).to_have_attribute("data-skin", skin)
     press(page, "继续")
     page.wait_for_timeout(1150)
     press(page, "完成并记录")
@@ -199,6 +220,7 @@ def journey(context, case):
     snap(page, case, "07-save")
     press(page, "保存记录")
     expect(page.locator('.timer-play[aria-label="开始计时"]')).to_be_visible()
+    expect(page.locator('.timer-companion[data-pose="saved"]')).to_be_attached()
     if compact:
         press(page, "复盘")
     expect(page.get_by_text("今日复盘", exact=True)).to_be_visible()

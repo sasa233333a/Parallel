@@ -117,6 +117,9 @@ async function _verify(stage) {
   // Drive the actual preference picker, including on runners that don't
   // propagate a per-application appearance override to the renderer.
   await click('.tools [aria-label="日历显示"]')
+  const skin = stage === 'first' ? 'bear' : 'capoo'
+  await click('.skin-choices input[value="' + skin + '"]')
+  await find('.timer-panel[data-skin="' + skin + '"]')
   await click('.appearance .picker-button')
   const theme = target === 'dark' ? '深色' : '浅色'
   const option = await until('appearance choice', () =>

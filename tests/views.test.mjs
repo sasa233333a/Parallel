@@ -413,7 +413,7 @@ test('a partner timer leaves the presence status and avatar action available', a
   }
   await mount('day', { entries: [timer], extra: { view } })
   assert.equal(find('.partner-head .presence').textContent, '在线')
-  assert.equal(find('.partner-head .activity').textContent, '计时中 · 00:03')
+  assert.equal(find('.partner-head .activity').textContent, '计时中 · 3分00秒')
   assert.ok(find('.partner-head .avatar i.online'))
   assert.equal(find('.partner-head .avatar-button').getAttribute('aria-label'), '拍一拍搭档')
 })
@@ -424,10 +424,47 @@ test('a running partner timer survives last-device disconnect without a false on
   }
   const timer = { id: 'away', owner: 'partner', value: startTimer(undefined, now - 240000) }
   await mount('day', { entries: [timer], extra: { view } })
-  assert.equal(find('.partner-head .activity').textContent, '计时中 · 00:04')
+  assert.equal(find('.partner-head .activity').textContent, '计时中 · 4分00秒')
   assert.doesNotMatch(find('.partner-head').textContent, /离线|在线/)
   assert.match(find('.partner-head .avatar-button').title, /设备未连接/)
   assert.equal(all('.partner-head .avatar i').length, 0)
+})
+test('avatar clocks tick independently on calibrated seconds and freeze completed ranges', async (t) => {
+  let time = now
+  const scheduled = []
+  t.mock.method(window, 'setTimeout', (fn, delay) => scheduled.push({ fn, delay }))
+  const mine = {
+    id: 'mine-paused', owner: 'me',
+    value: { ...startTimer(), since: null, ranges: [[now - 80000, now - 37500]] },
+  }
+  const partner = {
+    id: 'partner-active', owner: 'partner',
+    value: { ...startTimer(undefined, now - 49750), ranges: [[now - 100000, now - 90000]] },
+  }
+  const view = {
+    status: 'online', lastSync: now,
+    session: { account: { displayName: '我' }, partner: { displayName: '搭档', online: true } },
+  }
+  const seen = await mount('day', {
+    entries: [mine, partner], extra: { view, planner: { now: () => time } },
+  })
+  const own = find('.my-head .activity')
+  const peer = find('.partner-head .activity')
+  assert.equal(all('.track-head [role=timer]').length, 2)
+  assert.equal(own.textContent, '已暂停 · 42秒')
+  assert.equal(peer.textContent, '计时中 · 59秒')
+  assert.equal(scheduled.length, 1)
+  const { fn, delay } = scheduled[0]
+  assert.ok(delay >= 250 && delay < 300)
+  time += delay
+  await act(async () => fn())
+  assert.equal(peer.textContent, '计时中 · 1分00秒')
+  time += 162000
+  await act(async () => dispatch(document, 'visibilitychange', {}))
+  assert.equal(peer.getAttribute('aria-label'), '计时中 3分42秒')
+  assert.equal(peer.title, '计时中 · 3分42秒')
+  assert.equal(own.textContent, '已暂停 · 42秒')
+  assert.deepEqual(seen.commits, [])
 })
 test('loss of our connection never presents the partner as offline', async () => {
   const view = {

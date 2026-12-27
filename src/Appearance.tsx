@@ -9,6 +9,7 @@ import type { SunPlace, Theme } from './solar.ts'
 import { requestPosition } from './theme.ts'
 import { iosPilot } from './edition.ts'
 import { textSizes } from './viewPrefs.ts'
+import { TimerSkinPicker } from './TimerSkinPicker.tsx'
 import './Appearance.css'
 
 function PlacePicker({ choose, close }: { choose: (place: SunPlace) => void; close: () => void }) {
@@ -200,6 +201,7 @@ export function Appearance() {
         </button>
       )}
       <TextSizeSlider />
+      <TimerSkinPicker />
       {choosing &&
         createPortal(
           <PlacePicker

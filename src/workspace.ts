@@ -47,6 +47,7 @@ export type Workspace = {
   today: string
   now: number
   timer?: Entry<Timer>
+  timerSaves: number
   updates?: UpdateState
   showNotes: (version: string) => void
   prefs: Prefs

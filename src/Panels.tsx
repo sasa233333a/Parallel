@@ -44,6 +44,7 @@ import { usePageSwipe } from './usePageSwipe.ts'
 import { desktop } from './desktop.ts'
 import { iosPilot } from './edition.ts'
 import { pickTimerSource, quickTimer } from './quickTimer.ts'
+import { TimerCompanion } from './TimerCompanion.tsx'
 
 function useDates() {
   const {
@@ -334,6 +335,10 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
   }
   const label = !timer ? '开始计时' : running ? '暂停' : '继续'
   const state = !timer ? 'idle' : running ? 'running' : 'paused'
+  const skin = desk.prefs.timerSkin
+  const companion = skin && skin !== 'classic' && (
+    <TimerCompanion key={skin} skin={skin} state={state} saves={desk.timerSaves} />
+  )
   const snapshot = (time: string) =>
     ['timer', busy ? 'busy' : state, time, v?.title || timerTitle].join('|')
   const message = snapshot(display)
@@ -419,6 +424,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
     <section
       className={'timer-panel' + (timer ? ' ongoing' : '') + (running ? ' running' : '')}
       aria-label="专注计时"
+      data-skin={companion ? skin : undefined}
       data-cat={v?.cat}
       style={v && labels.style(v.cat)}
     >
@@ -436,7 +442,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
         >
           {compact ? (
             <>
-              <Link2 className="timer-rail-link" aria-hidden="true" />
+              {companion || <Link2 className="timer-rail-link" aria-hidden="true" />}
               {timer ? (
                 <>
                   <i className="recording" aria-hidden="true" />
@@ -457,6 +463,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
         {!compact && counter}
       </div>
       <div className="timer-buttons">
+        {!compact && companion}
         <button
           aria-label={label}
           title={label}

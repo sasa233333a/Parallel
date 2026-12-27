@@ -158,6 +158,7 @@ function App() {
   const firstLabel =
     filters.active?.owner === me && !filters.active.archived ? filters.active.cat : labels.first
   const timer = ofKind(entries, 'timer').find((t) => t.owner === me)
+  const [timerSaves, setTimerSaves] = useState(0)
   const conflicts = Object.keys(view.data.conflicts).length
   const blocking = view.status === 'storage' || view.status === 'error' || view.status === 'expired'
   const notify = useCallback((msg: string, undo?: () => Promise<void>) => show({ msg, undo }), [])
@@ -234,6 +235,10 @@ function App() {
       const same = from && current && JSON.stringify(from.value) === JSON.stringify(current.value)
       if (from?.value.kind === 'task' && value?.kind === 'plan' && !same) throw Error('stale')
       await planner.save(id, value, same ? current.rev : from?.rev, reply, value?.kind === 'timer')
+      // Only an explicit local save (including the tray). Sync, undo and discard
+      // can also remove a timer, but must never replay a celebration.
+      if (from?.value.kind === 'timer' && value?.kind === 'log' && planner.view.owner === me)
+        setTimerSaves((n) => n + 1)
       if (feedback)
         notify(planner.view.status === 'offline' ? '已存本机，联网后同步' : feedback, async () => {
           if (planner.view.owner !== me) throw Error('signedOut')
@@ -379,6 +384,7 @@ function App() {
     today,
     now,
     timer,
+    timerSaves,
     updates,
     showNotes,
     prefs,

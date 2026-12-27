@@ -1,0 +1,58 @@
+.setting-row.timer-skins {
+  flex-direction: column;
+  align-items: stretch;
+  padding-block: var(--space-3);
+}
+.skin-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.skin-choices label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  font-size: var(--text-footnote);
+  color: var(--ink2);
+  background: var(--field-fill);
+  border-radius: var(--rad-control);
+  cursor: pointer;
+}
+.skin-choices input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.skin-choices label:has(:checked) {
+  color: var(--blue);
+  background: var(--selection);
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 600;
+}
+.skin-choices label:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.skin-choices svg {
+  width: 44px;
+  height: 38px;
+  pointer-events: none;
+}
+.skin-choices .lucide-timer {
+  width: 31px;
+  color: var(--blue);
+}
+.skin-choices .skin-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}

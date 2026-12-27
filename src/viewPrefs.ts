@@ -5,6 +5,13 @@ import { iosPilot } from './edition.ts'
 
 const key = 'duallog-view-2'
 const viewKey = iosPilot ? 'parallel-ios-pilot-view-1' : key
+export const timerSkins = [
+  { id: 'classic', label: '经典' },
+  { id: 'bear', label: '自嘲熊' },
+  { id: 'capoo', label: '咖波' },
+] as const
+export type TimerSkin = (typeof timerSkins)[number]['id']
+
 export const textSizes = [
   { id: 'small', label: '小' },
   { id: 'standard', label: '标准' },
@@ -13,6 +20,7 @@ export const textSizes = [
 ] as const
 
 export type Prefs = {
+  timerSkin: TimerSkin
   period: Period
   textSize: (typeof textSizes)[number]['id']
   theme: Theme
@@ -25,6 +33,7 @@ export type Prefs = {
 }
 
 const defaults: Prefs = {
+  timerSkin: 'classic',
   period: 'day',
   theme: 'auto',
   textSize: 'standard',
@@ -53,6 +62,7 @@ export function readPrefs(): Prefs {
     return {
       ...value,
       period: periodsList.includes(value.period) ? value.period : 'day',
+      timerSkin: timerSkins.find((skin) => skin.id === value.timerSkin)?.id ?? defaults.timerSkin,
       textSize: textSizes.find((size) => size.id === value.textSize)?.id ?? defaults.textSize,
       ...readAppearance(value.theme, value.sunPlace),
     }

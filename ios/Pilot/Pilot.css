@@ -11,8 +11,6 @@
 .app {
   padding-inline: var(--left) var(--right-inset);
 }
-/* Keep the current-time marker visible at the axis without crossing titles. */
-.solo .now-line { z-index: 1; }
 .ios-calendar { display: none; }
 @media (min-width: 760px) and (min-height: 600px) {
   .app.pad {
@@ -82,6 +80,7 @@
   .pad-rail .timer-title > span { display: inline; }
   .pad-rail .ongoing .timer-rail-link { display: none; }
   .pad-rail .timer-buttons { flex-direction: row; }
+  .pad-rail .timer-panel[data-skin] .timer-buttons { min-height: var(--touch-size); }
   .pad-rail .counter { --clock-size: 22px; }
   .pad .calendar-toolbar .date-button { font-size: var(--text-heading); }
 }
@@ -137,6 +136,7 @@
   background: var(--page);
 }
 @media (max-width: 365px) {
+  .phone .date-controls .today { width: max(52px, 2.7em); }
   .phone .calendar-toolbar .account-link.small {
     display: none;
   }

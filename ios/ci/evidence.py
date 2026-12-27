@@ -9,7 +9,7 @@ from pathlib import Path
 # Allowlist, no directory archives, environment dumps, device logs or user data.
 NAME = re.compile(r"(iPad|iPhone)-parallel-\d\d-[a-z-]+\.png|"
                   r"web-(light|dark)\.png|window-(light|dark)(?:-(?:narrow|compact|inactive|editor))?\.png|"
-                  r"results\.json|Parallel-macOS-(arm64|universal)\.zip")
+                  r"Parallel-iOS-(?:Xcode\.zip|unsigned\.ipa)|results\.json|Parallel-macOS-(arm64|universal)\.zip")
 LIMIT = 30 * 1024 * 1024
 
 

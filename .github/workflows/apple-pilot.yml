@@ -27,6 +27,11 @@ jobs:
           npm run build:ios
           node --test tests/radius.test.mjs ios/Pilot/store.test.mjs
           python3 -B ios/Pilot/check.py
+      - name: Compile Release for devices from a clean copy of the project zip
+        timeout-minutes: 7
+        run: python3 ios/ci/device.py
+      - name: Record standalone project and unsigned device package
+        run: python3 ios/ci/evidence.py .local/device
       - name: Build and exercise the Mac app twice
         id: mac
         timeout-minutes: 6

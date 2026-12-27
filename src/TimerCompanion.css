@@ -1,0 +1,136 @@
+/* Skin colours are local to the timer. */
+.timer-panel[data-skin='bear'] {
+  --skin-key: #b55b18;
+  --skin-ink: light-dark(#954700, #ffbd76);
+  --skin-digits: light-dark(#332219, #fff3e4);
+}
+.timer-panel[data-skin='capoo'] {
+  --skin-key: #007f90;
+  --skin-ink: light-dark(#006a78, #5ee5f3);
+  --skin-digits: light-dark(#102e35, #e4fcff);
+}
+.timer-panel[data-skin] .timer-copy .counter {
+  color: var(--skin-digits);
+}
+.timer-panel[data-skin].ongoing:not(.running) .counter {
+  opacity: 0.78;
+}
+.timer-panel[data-skin] .timer-play {
+  --glow: color-mix(in srgb, var(--skin-key) 26%, transparent);
+}
+.timer-panel[data-skin]:not(.ongoing) .timer-play {
+  --face: var(--skin-key);
+  background-color: var(--face);
+}
+.timer-panel[data-skin].ongoing .timer-play {
+  --face: color-mix(in srgb, var(--skin-ink) 13%, transparent);
+  background-color: var(--face);
+  color: var(--skin-ink);
+}
+.timer-panel[data-skin] .timer-title:focus-visible,
+.timer-panel[data-skin] .timer-buttons button:focus-visible {
+  outline-color: var(--skin-ink);
+}
+.timer-companion {
+  user-select: none;
+}
+.timer-panel .timer-companion .timer-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.right .timer-panel[data-skin] .timer-companion {
+  /* Reserve enough room for the expanded row, even during a quick reversal. */
+  --clearance: 11px;
+  position: absolute;
+  top: calc(50% - 34px);
+  width: min(70px, calc(50cqi - var(--timer-diameter) - var(--spread) / 2 - var(--clearance) - 6px));
+  /* Leave the full 5px focus outline on the discard action below. */
+  height: 62px;
+}
+.right [data-skin='bear'] .timer-companion {
+  right: calc(100% + var(--clearance));
+}
+.right [data-skin='capoo'] .timer-companion {
+  left: calc(100% + var(--clearance));
+}
+.right .timer-panel[data-skin='bear'] [data-pose='idle'] {
+  width: 52px;
+}
+/* Show the second action only after its slot has opened. */
+.right .timer-panel[data-skin]:not(.ongoing) .timer-stop {
+  visibility: hidden;
+}
+.right .timer-panel[data-skin] .timer-discard:not(:hover) {
+  color: light-dark(#65646b, #b9b9c2);
+}
+
+/* A narrow embed has no side gutter. Reserve one row in every pose. */
+@container (width < 252px) {
+  .right .timer-panel[data-skin] .timer-buttons {
+    margin-top: 88px;
+  }
+  .right .timer-panel[data-skin] .timer-companion {
+    inset: auto auto calc(100% + var(--space-3)) 50%;
+    translate: -50% 0;
+    width: 70px;
+  }
+}
+
+/* Share the link's 44px touch target on compact layouts. Keep every digit,
+   including 100+ hours, on its own line instead of narrowing the controls. */
+:is(.bottom, .pad-rail) .timer-panel[data-skin] .timer-title {
+  flex-direction: column;
+  padding: 0;
+  gap: 3px;
+  height: var(--touch-size);
+  color: var(--skin-ink);
+}
+:is(.bottom, .pad-rail) .timer-panel[data-skin] .recording {
+  display: none;
+}
+.pad-rail .timer-panel[data-skin] .timer-buttons {
+  min-height: calc(2 * var(--touch-size));
+}
+.pad-rail .timer-panel[data-skin] {
+  width: 100%;
+}
+:is(.bottom, .pad-rail) [data-skin] .timer-title .timer-companion {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 24px;
+}
+:is(.bottom, .pad-rail) [data-skin] .timer-title > span:last-child {
+  font-size: var(--text-caption-sm);
+  line-height: 1.1;
+}
+:is(.bottom, .pad-rail) [data-skin].ongoing .timer-title .timer-companion {
+  height: 22px;
+}
+:is(.bottom, .pad-rail) [data-skin] .counter {
+  line-height: 1.04;
+  font-size: min(18px, calc(var(--clock-size) * var(--text-scale)), calc(180cqi / var(--digits)));
+}
+
+/* Lower the reader onto the open book without moving the pages or paws. */
+[data-pose='paused'] .capoo-reader {
+  transform: translateY(6px) rotate(-4deg);
+  transform-origin: 176px 122px;
+}
+:is(.bottom, .pad-rail) .book-lines {
+  display: none;
+}
+:is(.bottom, .pad-rail) .capoo-pencil {
+  stroke-width: 2.3;
+}
+:is(.bottom, .pad-rail) .plush-edge {
+  stroke-width: 22;
+}
+:is(.bottom, .pad-rail) .plush-face {
+  stroke-width: 24;
+}
+:is(.bottom, .pad-rail) .plush-face circle {
+  r: 19px;
+}

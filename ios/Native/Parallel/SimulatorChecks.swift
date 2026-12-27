@@ -205,6 +205,12 @@ struct SimulatorChecks {
           case '05-running':
             await click(home)
             await wait('today', () => !get(revised) && current())
+            await click('.tools [aria-label="日历显示"]')
+            const skin = innerWidth < 600 ? 'capoo' : 'bear'
+            await click('.skin-choices input[value="' + skin + '"]')
+            await find('.timer-panel[data-skin="' + skin + '"]')
+            await click('.sheet[open] [aria-label="关闭"]')
+            await wait('settings dismissed', () => !get('dialog[open]'))
             await click(play)
             await find('.timer-panel.running')
             await pause(1200)
