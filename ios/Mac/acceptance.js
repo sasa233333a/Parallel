@@ -36,6 +36,11 @@ async function _verify(stage) {
   await find('.app')
   if (document.documentElement.dataset.mac !== 'true' || location.protocol !== 'file:')
     throw new Error('Expected bundled Mac content')
+  if (stage === 'reopened') {
+    await find('.stage .my-track')
+    await find('.timer-play')
+    return 'ready'
+  }
   if (stage === 'narrow') {
     await find('.app.pad .pad-rail')
     await until('resized sidebar', () => innerWidth <= 850 && get('.stage').clientWidth > 440)

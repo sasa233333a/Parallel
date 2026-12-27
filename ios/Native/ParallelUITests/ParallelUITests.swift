@@ -11,22 +11,54 @@ final class ParallelUITests: XCTestCase {
         add(attachment)
     }
 
-    // accept.py changes the system appearance before this independent pass.
+    // Use the test runner's device controls. An app cannot force a multitasking
+    // iPad to rotate just by requesting a window geometry change.
     @MainActor
-    func testAlternateAppearance() {
+    func testSimulatorRotation() {
         continueAfterFailure = false
         let device = XCUIDevice.shared
         let app = XCUIApplication()
-        device.orientation = .portrait
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
         defer { device.orientation = .portrait }
-        app.launch()
-        XCTAssertTrue(app.buttons["新建日程"].waitForExistence(timeout: 15))
-        XCTAssertLessThan(app.frame.width, app.frame.height)
-        capture("13-alt-portrait")
-        device.orientation = .landscapeLeft
-        XCTAssertTrue(app.buttons["日历显示"].waitForExistence(timeout: 8))
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        capture("14-alt-landscape")
+        for alternate in [false, true] {
+            device.orientation = .portrait
+            app.launchArguments = [pad != alternate ? "-check-dark" : "-check-light"]
+            app.launch()
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 45))
+            // Allow the first frame and the accessibility tree to arrive together.
+            _ = app.buttons["日历显示"].waitForExistence(timeout: 10)
+            device.orientation = .landscapeLeft
+            for _ in 0..<40 {
+                if app.frame.width > app.frame.height { break }
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            Thread.sleep(forTimeInterval: 2.5)
+            capture(alternate ? "14-alt-landscape" : "11-landscape")
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            device.orientation = .portrait
+            for _ in 0..<40 {
+                if app.frame.width < app.frame.height { break }
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            Thread.sleep(forTimeInterval: 1.5)
+            if !alternate { capture("12-return") }
+            XCTAssertLessThan(app.frame.width, app.frame.height)
+            if alternate {
+                let add = app.buttons["新建日程"].firstMatch
+                if add.exists && add.isHittable {
+                    add.tap()
+                    let field = app.textFields.firstMatch
+                    if field.waitForExistence(timeout: 6) && field.isHittable {
+                        field.tap()
+                        if app.keyboards.firstMatch.waitForExistence(timeout: 5) {
+                            Thread.sleep(forTimeInterval: 1)
+                            capture("15-keyboard")
+                        }
+                    }
+                }
+            }
+            app.terminate()
+        }
     }
 
     // Run only on a newly created simulator. The process must restore its own

@@ -21,17 +21,17 @@ python3 ios/ci/accept.py
 
 也可在生成资源后打开 `ios/Native/Parallel.xcodeproj`，选中 Parallel scheme 和 iPhone 或 iPad 模拟器运行。iOS 17.5 起支持。脚本创建临时设备，运行完即清理本次创建的设备，截图写入 `.local/ios-simulator/`。模拟器包不能直接安装到手机或平板。真机需另外在 Xcode 配置自己的签名。
 
-验收脚本通过 `xcodebuild` 开启仅模拟器可编译的 `CALENDAR_CHECKS` 检查，使用 `simctl` 安装、启动、截屏和结束进程。测试在真实 WKWebView 内点击控件和填写表单，使用 UIKit 旋转窗口，在独立进程间读取模拟器中已保存的文件核对结果。默认的 Xcode 运行和真机编译均不含这个驱动。工程另附手动可选的 XCUITest，用于系统键盘和辅助功能测试。
+验收脚本通过 `xcodebuild` 开启仅模拟器可编译的 `CALENDAR_CHECKS` 检查，使用 `simctl` 安装、启动、截屏和结束进程。测试在真实 WKWebView 内点击控件和填写表单，通过 XCUITest 旋转设备，在独立进程间读取模拟器中已保存的文件核对结果。默认的 Xcode 运行和真机编译均不含这个驱动。工程另附手动可选的表单 XCUITest，用于系统键盘和辅助功能测试。
 
 ## macOS
 
-Apple Silicon，macOS 14.5 及以上。将测试压缩包解压后运行 Parallel.app。试验包使用 arm64 链接器的本机签名，无开发者身份签名或公证。系统可能阻止下载的 App 运行，可在自己的 Mac 上从审核过的源码构建。先执行上面的依赖安装和 `npm run build:ios`，然后运行下列命令。
+Apple Silicon 和 Intel 通用包，macOS 14.5 及以上。将测试压缩包解压后运行 Parallel.app。试验包使用 arm64 链接器的本机签名，无开发者身份签名或公证。系统可能阻止下载的 App 运行，可在自己的 Mac 上从审核过的源码构建。先执行上面的依赖安装和 `npm run build:ios`，然后运行下列命令。
 
 ```sh
 python3 ios/Mac/build.py
 ```
 
-生成 `.local/mac/Parallel-macOS-arm64.zip`。添加 `--test` 会在临时目录中用模拟数据启动同一程序两次，检查窗口缩放、关窗重开、编辑、计时、复盘和冷启动恢复。验收由 AppKit 操作窗口，通过 WKWebView 内的 DOM 操作现有日历。测试只截取自身窗口。文件名以 window 开头的图含标题栏，以 web 开头的图只含 WebKit 内容。
+生成 `.local/mac/Parallel-macOS-universal.zip`。添加 `--test` 会在临时目录中用模拟数据启动同一程序两次，检查窗口缩放、关窗重开、编辑、计时、复盘和冷启动恢复。验收由 AppKit 操作窗口，通过 WKWebView 内的 DOM 操作现有日历。测试只截取自身窗口。文件名以 window 开头的图含标题栏，以 web 开头的图只含 WebKit 内容。
 
 使用 ⌘N 新建、⌘T 回今天、⌘1 到 ⌘4 切换视图、⌘, 打开显示设置、⌘W 关窗、⌘0 重开窗口。关窗后可从程序坞重开，⌘Q 完全退出。
 

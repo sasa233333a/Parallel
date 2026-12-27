@@ -71,8 +71,8 @@ BUNDLE_ID = "local.parallel.pilot"
 PHASES = {
     "first": range(1, 7),
     "resume": range(7, 9),
-    "restart": range(9, 13),
-    "alternate": range(13, 15),
+    "restart": range(9, 11),
+    "alternate": range(13, 14),
 }
 
 
@@ -115,9 +115,8 @@ def check_phase(family, udid, data, phase, theme, files):
                 raise RuntimeError(f"Unexpected test result: {status}")
             image = files / f"{family}-parallel-{step}.png"
             run("xcrun", "simctl", "io", udid, "screenshot", "--type=png", image)
-            expected_wide = number in (11, 14)
             w, h = struct.unpack(">II", image.read_bytes()[16:24])
-            if (w > h) != expected_wide or image.stat().st_size < 15000:
+            if w >= h or image.stat().st_size < 15000:
                 raise RuntimeError("Wrong orientation or empty screenshot")
             if not status["message"].startswith(theme + " "):
                 raise RuntimeError(f"Expected {theme} appearance, received {status['message']!r}")
@@ -128,7 +127,40 @@ def check_phase(family, udid, data, phase, theme, files):
         subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], check=False, timeout=20)
 
 
-def exercise(family, device_type, runtime, bundle, output):
+def orientation(family, udid, build, output):
+    result = output / f"{family}.xcresult"
+    exported = output / f"{family}-attachments"
+    try:
+        run(*build, "-destination", f"platform=iOS Simulator,id={udid}",
+            "-parallel-testing-enabled", "NO", "-only-testing:ParallelUITests/ParallelUITests/testSimulatorRotation",
+            "-resultBundlePath", result, "test-without-building", timeout=360)
+    finally:
+        if result.is_dir():
+            run("xcrun", "xcresulttool", "export", "attachments", "--path", result, "--output-path", exported)
+            manifest = json.loads((exported / "manifest.json").read_text(encoding="utf-8"))
+            found = set()
+            for test in manifest:
+                for item in test["attachments"]:
+                    match = re.search(r"parallel-(11-landscape|12-return|14-alt-landscape|15-keyboard)", json.dumps(item))
+                    if not match:
+                        continue
+                    source = exported / Path(item["exportedFileName"]).name
+                    if not source.is_file() or source.is_symlink():
+                        raise RuntimeError("Invalid screen capture")
+                    data = source.read_bytes()
+                    if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 15000:
+                        raise RuntimeError("Empty screen capture")
+                    w, h = struct.unpack(">II", data[16:24])
+                    step = match.group(1)
+                    print(family, step, w, h, flush=True)
+                    (output / "screenshots" / f"{family}-{match.group(0)}.png").write_bytes(data)
+                    if step != "15-keyboard" and (w > h) == step.endswith("landscape"):
+                        found.add(step)
+            if len(found) != 3:
+                raise RuntimeError(f"Missing rotated captures for {family}: {found}")
+
+
+def exercise(family, device_type, runtime, bundle, output, build):
     name = f"Parallel-{family}-{uuid.uuid4().hex[:8]}"
     udid = str(uuid.UUID(run("xcrun", "simctl", "create", name, device_type, runtime, capture=True).strip())).upper()
     try:
@@ -146,6 +178,7 @@ def exercise(family, device_type, runtime, bundle, output):
                 theme = "light" if theme == "dark" else "dark"
                 run("xcrun", "simctl", "ui", udid, "appearance", theme)
             check_phase(family, udid, data, phase, theme, files)
+        orientation(family, udid, build, output)
     finally:
         subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False, timeout=45)
         run("xcrun", "simctl", "delete", udid)
@@ -168,13 +201,13 @@ def main():
              "-derivedDataPath", derived, "-sdk", "iphonesimulator", "DEVELOPMENT_TEAM=",
              "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO"]
     run(*build, "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG CALENDAR_CHECKS",
-        "-destination", "generic/platform=iOS Simulator", "build", timeout=420)
+        "-destination", "generic/platform=iOS Simulator", "build-for-testing", timeout=420)
     bundle = derived / "Build/Products/Debug-iphonesimulator/Parallel.app"
     check_bundle(bundle)
     failures = []
     for family, device_type in pair.items():
         try:
-            exercise(family, device_type, runtime, bundle, output)
+            exercise(family, device_type, runtime, bundle, output, build)
         except Exception as error:
             print(f"{family}: {error}", file=sys.stderr)
             failures.append(family)

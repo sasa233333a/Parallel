@@ -27,15 +27,8 @@ struct SimulatorChecks {
                 case "-restart":
                     try await perform("09-restored-review")
                     try await perform("10-restored-plan")
-                    try await rotate(true)
-                    try await perform("11-landscape")
-                    try await rotate(false)
-                    try await perform("12-return")
                 default:
                     try await perform("13-alt-portrait")
-                    try await rotate(true)
-                    try await perform("14-alt-landscape")
-                    try await rotate(false)
                 }
                 try signal("complete")
             } catch {
@@ -52,20 +45,7 @@ struct SimulatorChecks {
         try JSONSerialization.data(withJSONObject: data).write(to: marker, options: .atomic)
     }
 
-    func rotate(_ wide: Bool) async throws {
-        guard let scene = browser.window?.windowScene else { throw Failure.noWindow }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: wide ? .landscapeLeft : .portrait)) { _ in }
-        for _ in 0..<100 {
-            try await Task.sleep(nanoseconds: 100_000_000)
-            if (browser.bounds.width > browser.bounds.height) == wide {
-                try await Task.sleep(nanoseconds: 850_000_000)
-                return
-            }
-        }
-        throw Failure.rotation
-    }
-
-    enum Failure: Error { case noWindow, rotation, hostTimeout }
+    enum Failure: Error { case hostTimeout }
 
     func perform(_ step: String) async throws {
         let source = #"""
@@ -171,23 +151,24 @@ struct SimulatorChecks {
             await tab('复盘')
             await wait('restored review', () => get(note)?.value === journal)
             break
-          case '10-restored-plan':
+          case '10-restored-plan': {
             await tab('日程')
+            const today = await wait('current day', current)
             await click(next)
-            await find(revised)
+            await wait('reopened tomorrow', () => current() && current() !== today)
+            const plan = await find(revised)
+            await wait('visible revised plan', () => {
+              const rect = plan.getBoundingClientRect()
+              return rect.left >= 0 && rect.right <= innerWidth + 1 && rect.top > 0 && rect.bottom <= innerHeight
+            })
+            await pause(1900)
             break
-          case '11-landscape': case '14-alt-landscape':
-            if (innerWidth >= 1140) await find('.app.full .right .review')
-            await find(step === '11-landscape' ? revised : record)
-            break
-          case '12-return':
-            await click(home)
-            await find(record)
-            break
+          }
         }
         await pause(420)
         get('.toast [aria-label="关闭提示"]')?.click()
-        await pause(250)
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        await pause(600)
         if (get('.warning,.problem') || document.documentElement.scrollWidth > innerWidth + 1)
           throw Error('Unexpected overflow or warning at ' + step)
         return document.documentElement.dataset.theme + ' ' + get('.app').className

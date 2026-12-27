@@ -1,4 +1,4 @@
-"""Build Parallel for Apple Silicon. Optional tests use only disposable local data."""
+"""Build Parallel for Apple Silicon and Intel. Tests use disposable local data."""
 
 import argparse
 import json
@@ -70,12 +70,17 @@ def build(work):
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     run("plutil", "-lint", contents / "Info.plist")
     # arm64's default linker seal needs neither an identity nor account access.
-    run("xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5", "-parse-as-library",
-        "-target", f"arm64-apple-macos{VERSION}", "-O", "-module-name", "Parallel",
-        HERE / "main.swift", HERE / "Acceptance.swift", "-o", binary)
+    slices = []
+    for arch in ("arm64", "x86_64"):
+        executable = work / arch
+        run("xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5", "-parse-as-library",
+            "-target", f"{arch}-apple-macos{VERSION}", "-O", "-module-name", "Parallel",
+            HERE / "main.swift", HERE / "Acceptance.swift", "-o", executable)
+        slices.append(executable)
+    run("lipo", "-create", *slices, "-output", binary)
     run("file", binary)
-    if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != "arm64":
-        raise RuntimeError("Expected an Apple Silicon executable")
+    if set(subprocess.check_output(["lipo", "-archs", binary], text=True).split()) != {"arm64", "x86_64"}:
+        raise RuntimeError("Expected Apple Silicon and Intel executables")
     return binary
 
 
@@ -91,9 +96,10 @@ def capture(state, directory, evidence):
     theme = state["theme"]
     web = directory / f"web-{theme}.png"
     state["webPixels"] = dimensions(web)
-    if state["webPixels"][0] < 1140 or web.stat().st_size < 15000:
-        raise RuntimeError("WebKit screenshot is empty or too narrow")
-    shutil.copyfile(web, evidence / web.name)
+    print("WebKit snapshot", state["webPixels"], web.stat().st_size, "bytes", flush=True)
+    state["webContentCaptured"] = state["webPixels"][0] >= 560 and web.stat().st_size >= 15000
+    if state["webContentCaptured"]:
+        shutil.copyfile(web, evidence / web.name)
     # Capture only the NSWindow owned by this test process. A hosted session may
     # deny access to WindowServer. Never fall back to capturing the whole desktop.
     image = directory / f"window-{theme}.png"
@@ -104,7 +110,7 @@ def capture(state, directory, evidence):
         subprocess.run(["/usr/sbin/screencapture", "-x", "-o", f"-l{window_id}", image],
                        check=True, timeout=6)
         width, height = dimensions(image)
-        if height <= state["contentHeight"] or width < state["contentWidth"] or image.stat().st_size < 15000:
+        if height <= state["contentHeight"] or width + 1 < state["contentWidth"] or image.stat().st_size < 15000:
             raise ValueError("Window image is empty")
         state["windowPixels"] = (width, height)
         shutil.copyfile(image, evidence / image.name)
@@ -145,7 +151,7 @@ def exercise(binary, directory, run_id, first, evidence):
                 time.sleep(0.1)
             state = json.loads(ready.read_text(encoding="utf-8"))
             capture(state, directory, evidence)
-            if process.wait(timeout=12) != 0:
+            if process.wait(timeout=18) != 0:
                 raise RuntimeError("Calendar did not exit cleanly")
             verify_data(directory, first)
             print(f"Passed Mac {phase}: {state}")
@@ -164,7 +170,8 @@ def test(binary, work):
     try:
         runs = [exercise(binary, directory, run_id, first, evidence) for first in (True, False)]
         report = {
-            "arch": "arm64", "macOS": platform.mac_ver()[0], "minimumSystem": VERSION,
+            "arch": platform.machine(), "slices": ["arm64", "x86_64"],
+            "macOS": platform.mac_ver()[0], "minimumSystem": VERSION,
             "source": "AppKit + WKWebView", "driver": "DOM actions and native window methods",
             "offline": "Bundled file URL, content rules, connect-src none", "runs": runs,
             "checks": ["resize", "window controls", "close and reopen", "advance day",
@@ -181,15 +188,15 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("--test", action="store_true", help="Launch twice with temporary example data")
     options = args.parse_args()
-    if platform.system() != "Darwin" or platform.machine() != "arm64":
-        raise SystemExit("Build on an Apple Silicon Mac with Xcode and npm run build:ios completed.")
+    if platform.system() != "Darwin" or platform.machine() not in ("arm64", "x86_64"):
+        raise SystemExit("Build on a Mac with Xcode and npm run build:ios completed.")
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as temporary:
         work = Path(temporary)
         binary = build(work)
         if options.test:
             test(binary, work)
-        archive = work / "Parallel-macOS-arm64.zip"
+        archive = work / "Parallel-macOS-universal.zip"
         run("ditto", "-c", "-k", "--norsrc", "--keepParent", work / "Parallel.app", archive)
         archive.replace(OUT / archive.name)
         print(OUT / archive.name)

@@ -49,16 +49,24 @@ struct Acceptance {
                 window.center()
                 let theme = try await run(dark ? "restart" : "first")
                 guard theme == (dark ? "dark" : "light") else { Self.fail("appearance") }
-                window.close()
-                guard !window.isVisible else { Self.fail("close") }
-                reopen()
-                try await Task.sleep(nanoseconds: 700_000_000)
-                guard window.isVisible else { Self.fail("reopen") }
-                let image = try await web.takeSnapshot(configuration: nil)
+                // Take the content image while the original backing surface is active.
+                // AppKit may constrain the reopened window to a smaller virtual display.
+                let config = WKSnapshotConfiguration()
+                config.rect = web.bounds
+                config.afterScreenUpdates = true
+                let image = try await web.takeSnapshot(configuration: config)
                 guard let data = image.tiffRepresentation,
                       let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
                 else { Self.fail("snapshot") }
                 try png.write(to: directory.appendingPathComponent("web-\(theme).png"), options: .atomic)
+                window.close()
+                guard !window.isVisible else { Self.fail("close") }
+                reopen()
+                window.setContentSize(NSSize(width: 1230, height: 740))
+                window.center()
+                try await Task.sleep(nanoseconds: 1_600_000_000)
+                guard window.isVisible, web.window === window else { Self.fail("reopen") }
+                guard try await run("reopened") == "ready" else { Self.fail("restored content") }
                 let state: [String: Any] = [
                     "window": window.windowNumber, "theme": theme, "scale": window.backingScaleFactor,
                     "contentWidth": web.bounds.width, "contentHeight": web.bounds.height,
