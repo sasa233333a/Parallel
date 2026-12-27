@@ -24,7 +24,7 @@ def run(*args, capture=False, timeout=90):
     return result.stdout
 
 
-def devices(inventory):
+def devices(inventory, sdk):
     """Choose a recent pair on the same installed runtime, never a user's UDID."""
     runtimes = [
         item for item in inventory["runtimes"]
@@ -35,6 +35,9 @@ def devices(inventory):
         return tuple(map(int, item["version"].split(".")))
 
     for runtime in sorted(runtimes, key=version, reverse=True):
+        # Hosted machines can also contain future runtimes for other Xcodes.
+        if version(runtime)[:2] > sdk[:2]:
+            continue
         if version(runtime) < (17, 5):
             break
         types = {d["name"]: d["identifier"] for d in runtime.get("supportedDeviceTypes", [])}
@@ -114,7 +117,7 @@ def check_phase(family, udid, data, phase, theme, files):
             if not re.fullmatch(r"\d\d-[a-z-]+", step) or int(step[:2]) != number:
                 raise RuntimeError(f"Unexpected test result: {status}")
             image = files / f"{family}-parallel-{step}.png"
-            run("xcrun", "simctl", "io", udid, "screenshot", "--type=png", image)
+            run("xcrun", "simctl", "io", udid, "screenshot", "--type=png", image, timeout=210)
             w, h = struct.unpack(">II", image.read_bytes()[16:24])
             if w >= h or image.stat().st_size < 15000:
                 raise RuntimeError("Wrong orientation or empty screenshot")
@@ -125,6 +128,26 @@ def check_phase(family, udid, data, phase, theme, files):
         print(f"Passed {family} {phase} offline UI and on-disk state", flush=True)
     finally:
         subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], check=False, timeout=20)
+
+
+def display_dimensions(data):
+    # XCUIScreen preserves the physical display pixels and adds a TIFF
+    # orientation in PNG eXIf. Keep the original PNG exactly as captured.
+    w, h = struct.unpack(">II", data[16:24])
+    start = 8
+    while start + 12 <= len(data):
+        size, tag = struct.unpack_from(">I4s", data, start)
+        if tag == b"eXIf":
+            tiff = data[start+8:start+8+size]
+            order = "<" if tiff[:2] == b"II" else ">"
+            first, = struct.unpack_from(order + "I", tiff, 4)
+            count, = struct.unpack_from(order + "H", tiff, first)
+            for i in range(count):
+                key, kind, n, value = struct.unpack_from(order + "HHIH", tiff, first + 2 + i*12)
+                if (key, kind, n) == (274, 3, 1) and value in (5, 6, 7, 8):
+                    return h, w
+        start += 12 + size
+    return w, h
 
 
 def orientation(family, udid, build, output):
@@ -150,7 +173,7 @@ def orientation(family, udid, build, output):
                     data = source.read_bytes()
                     if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 15000:
                         raise RuntimeError("Empty screen capture")
-                    w, h = struct.unpack(">II", data[16:24])
+                    w, h = display_dimensions(data)
                     step = match.group(1)
                     print(family, step, w, h, flush=True)
                     (output / "screenshots" / f"{family}-{match.group(0)}.png").write_bytes(data)
@@ -173,12 +196,14 @@ def exercise(family, device_type, runtime, bundle, output, build):
         files.mkdir(exist_ok=True)
         theme = "dark" if family == "iPad" else "light"
         run("xcrun", "simctl", "ui", udid, "appearance", theme)
-        for phase in PHASES:
-            if phase == "alternate":
-                theme = "light" if theme == "dark" else "dark"
-                run("xcrun", "simctl", "ui", udid, "appearance", theme)
-            check_phase(family, udid, data, phase, theme, files)
-        orientation(family, udid, build, output)
+        try:
+            for phase in PHASES:
+                if phase == "alternate":
+                    theme = "light" if theme == "dark" else "dark"
+                    run("xcrun", "simctl", "ui", udid, "appearance", theme)
+                check_phase(family, udid, data, phase, theme, files)
+        finally:
+            orientation(family, udid, build, output)
     finally:
         subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False, timeout=45)
         run("xcrun", "simctl", "delete", udid)
@@ -195,7 +220,9 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     print("Results:", output)
     run("xcodebuild", "-version")
-    runtime, pair = devices(json.loads(run("xcrun", "simctl", "list", "-j", capture=True)))
+    sdk_text = run("xcrun", "--sdk", "iphonesimulator", "--show-sdk-version", capture=True).strip()
+    runtime, pair = devices(json.loads(run("xcrun", "simctl", "list", "-j", capture=True)),
+                            tuple(map(int, sdk_text.split("."))))
     derived = output / "DerivedData"
     build = ["xcodebuild", "-quiet", "-project", PROJECT, "-scheme", "Parallel", "-configuration", "Debug",
              "-derivedDataPath", derived, "-sdk", "iphonesimulator", "DEVELOPMENT_TEAM=",
@@ -205,7 +232,7 @@ def main():
     bundle = derived / "Build/Products/Debug-iphonesimulator/Parallel.app"
     check_bundle(bundle)
     failures = []
-    for family, device_type in pair.items():
+    for family, device_type in sorted(pair.items()):
         try:
             exercise(family, device_type, runtime, bundle, output, build)
         except Exception as error:

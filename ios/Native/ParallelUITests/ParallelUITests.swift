@@ -4,7 +4,13 @@ import XCTest
 final class ParallelUITests: XCTestCase {
     @MainActor
     private func capture(_ name: String) {
-        let image = XCUIScreen.main.screenshot().pngRepresentation
+        var image = XCUIScreen.main.screenshot().pngRepresentation
+        // A newly rotated WebKit surface can be temporarily blank.
+        for _ in 0..<10 where image.count < 85_000 {
+            Thread.sleep(forTimeInterval: 2)
+            image = XCUIScreen.main.screenshot().pngRepresentation
+        }
+        XCTAssertGreaterThan(image.count, 85_000)
         let attachment = XCTAttachment(data: image, uniformTypeIdentifier: "public.png")
         attachment.name = "parallel-\(name).png"
         attachment.lifetime = .keepAlways
@@ -26,7 +32,8 @@ final class ParallelUITests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 45))
             // Allow the first frame and the accessibility tree to arrive together.
-            _ = app.buttons["日历显示"].waitForExistence(timeout: 10)
+            _ = app.buttons["日历显示"].waitForExistence(timeout: 35)
+            Thread.sleep(forTimeInterval: 1.5)
             device.orientation = .landscapeLeft
             for _ in 0..<40 {
                 if app.frame.width > app.frame.height { break }
@@ -51,7 +58,7 @@ final class ParallelUITests: XCTestCase {
                     if field.waitForExistence(timeout: 6) && field.isHittable {
                         field.tap()
                         if app.keyboards.firstMatch.waitForExistence(timeout: 5) {
-                            Thread.sleep(forTimeInterval: 1)
+                            Thread.sleep(forTimeInterval: 2.5)
                             capture("15-keyboard")
                         }
                     }

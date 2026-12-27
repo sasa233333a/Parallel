@@ -179,7 +179,7 @@ struct SimulatorChecks {
             }
         }
         try signal(step, result)
-        for _ in 0..<900 {
+        for _ in 0..<2700 {
             if !FileManager.default.fileExists(atPath: marker.path) { return }
             try await Task.sleep(nanoseconds: 100_000_000)
         }

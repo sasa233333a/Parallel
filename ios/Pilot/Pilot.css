@@ -98,7 +98,7 @@
   height: var(--touch-size);
 }
 :root:not([data-mac]) .sheet {
-  --covered: max(var(--keyboard, 0px), var(--ios-keyboard, 0px));
+  --covered: max(var(--keyboard, 0px), var(--ios-keyboard, 0px) - var(--ios-pan, 0px));
   bottom: var(--covered);
   max-height: calc(min(var(--viewport, 100dvh), 100dvh - var(--covered)) - max(var(--safe-t), 12px) - var(--space-2));
   max-width: calc(100vw - var(--left) - var(--right-inset));

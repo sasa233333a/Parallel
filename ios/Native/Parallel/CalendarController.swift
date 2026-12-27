@@ -53,6 +53,9 @@ final class CalendarController: UIViewController, WKNavigationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification,
                                                object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardSettled),
+                                               name: UIResponder.keyboardDidShowNotification,
+                                               object: nil)
         start()
     }
 
@@ -139,6 +142,21 @@ final class CalendarController: UIViewController, WKNavigationDelegate {
         keyboardHeight = !overlap.isNull && overlap.maxY == view.bounds.maxY && overlap.width >= view.bounds.width - 1
             ? overlap.height : 0
         updateMetrics()
+    }
+
+    @objc private func keyboardSettled() {
+        // WebKit can pan its outer scroll view to the original field position
+        // while our inner sheet has already reflowed above the keyboard.
+        guard let browser = webView, keyboardHeight > 0 else { return }
+        browser.scrollView.setContentOffset(.zero, animated: false)
+        browser.evaluateJavaScript("""
+        (() => {
+        const focused = document.activeElement;
+        if (focused?.closest('.sheet-body, .journal')) {
+          focused.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
+        }
+        })();
+        """, completionHandler: nil)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
