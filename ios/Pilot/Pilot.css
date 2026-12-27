@@ -107,6 +107,10 @@
   scroll-padding-block: var(--space-4);
   padding-bottom: max(var(--surface-inset), var(--safe-b));
 }
+:root[data-keyboard] .sheet:has(.sheet-editor-scroll) {
+  /* Center on the visible part of a panned tablet viewport, even after a swipe. */
+  top: min(var(--ios-pan, 0px), var(--ios-keyboard, 0px));
+}
 .app:has(.journal textarea:focus) {
   padding-bottom: max(var(--safe-b), var(--ios-keyboard, 0px));
 }
@@ -297,6 +301,10 @@
   outline-offset: -2px;
 }
 .pilot-field input::-webkit-calendar-picker-indicator { opacity: 0; }
+:root:not([data-mac]) .pilot-field:has(input[type='date']) .pilot-value {
+  /* Compensate for the slash descenders in the system font. */
+  translate: 0 -0.875px;
+}
 @media (width < 390px) {
   .pilot-time-row {
     grid-template-columns: max-content minmax(0, 1.55fr) minmax(0, 1fr);

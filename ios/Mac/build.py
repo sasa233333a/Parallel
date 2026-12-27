@@ -141,7 +141,13 @@ def verify_data(directory, first):
 def exercise(binary, directory, run_id, first, evidence):
     phase, theme = ("first", "light") if first else ("restart", "dark")
     windows = {}
-    with subprocess.Popen([binary, f"--check-{phase}", run_id]) as process:
+    # Launch the exact bundle through Launch Services so the test window can
+    # become the key window. Capture diagnostics from this process only.
+    error_file = directory / (theme + ".stderr")
+    error_file.touch()
+    command = ["/usr/bin/open", "-W", "-n", "--stderr", error_file,
+               binary.parents[2], "--args", f"--check-{phase}", run_id]
+    with subprocess.Popen(command) as process:
         try:
             end = time.monotonic() + 120
             for suffix in ("-editor", "-narrow", "-compact", "", "-inactive"):
@@ -168,6 +174,9 @@ def exercise(binary, directory, run_id, first, evidence):
             print(f"Passed Mac {phase}: {state}")
             return state
         finally:
+            for line in error_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith(("Mac acceptance failed:", "Mac layout:")):
+                    print(line[:400], flush=True)
             if process.poll() is None:
                 process.kill()
 

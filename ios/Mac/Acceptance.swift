@@ -48,6 +48,15 @@ struct Acceptance {
                     let frame = button.convert(button.bounds, to: nil)
                     buttons.append([frame.minX, window.frame.height - frame.maxY, frame.width, frame.height])
                 }
+                // AppKit can constrain the initial window to the virtual screen.
+                // Establish both layouts on the visible, loaded window before
+                // looking for sidebars. A later resize also checks the reverse.
+                window.setContentSize(NSSize(width: 820, height: 640))
+                guard try await run("narrow") == "resized" else { Self.fail("initial resize") }
+                window.setContentSize(NSSize(width: 1230, height: 677))
+                window.center()
+                try await Task.sleep(nanoseconds: 500_000_000)
+                fputs("Mac layout: \(web.bounds.size), key=\(window.isKeyWindow), active=\(NSApp.isActive)\n", stderr)
                 let theme = try await run(dark ? "restart" : "first")
                 guard theme == (dark ? "dark" : "light") else { Self.fail("appearance") }
                 @MainActor func shot(_ suffix: String, extra: [String: Any] = [:]) async throws {
@@ -98,7 +107,7 @@ struct Acceptance {
                 window.setContentSize(NSSize(width: 620, height: 550))
                 guard try await run("compact") == "compact" else { Self.fail("compact") }
                 try await shot("-compact", extra: ["toolbar": try await toolbar()])
-                window.setContentSize(NSSize(width: 1230, height: 740))
+                window.setContentSize(NSSize(width: 1230, height: 677))
                 window.center()
                 try await Task.sleep(nanoseconds: 900_000_000)
                 // Take the content image while the original backing surface is active.
@@ -114,7 +123,7 @@ struct Acceptance {
                 window.close()
                 guard !window.isVisible else { Self.fail("close") }
                 reopen()
-                window.setContentSize(NSSize(width: 1230, height: 740))
+                window.setContentSize(NSSize(width: 1230, height: 677))
                 window.center()
                 try await Task.sleep(nanoseconds: 1_600_000_000)
                 guard window.isVisible, web.window === window else { Self.fail("reopen") }

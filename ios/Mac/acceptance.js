@@ -10,7 +10,7 @@ async function _verify(stage) {
       if (get('.warning,.problem')) throw new Error('Unexpected warning at ' + name)
       await pause(50)
     }
-    throw new Error('Missing ' + name)
+    throw new Error('Missing ' + name + ' in ' + get('.app')?.className + ' ' + innerWidth + '×' + innerHeight)
   }
   const find = (selector) => until(selector, () => get(selector))
   const key = (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))

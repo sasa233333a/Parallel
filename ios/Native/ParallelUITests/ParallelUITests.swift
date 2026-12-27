@@ -84,20 +84,53 @@ final class ParallelUITests: XCTestCase {
         }
         // WKWebView exposes the native controls under different AX types on
         // different runtimes. Match their accessible names, not an AX type.
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        func tapPoint(_ x: CGFloat, _ y: CGFloat) {
+            origin.withOffset(CGVector(dx: x, dy: y)).tap()
+            settle()
+        }
         for (name, image) in [("开始日期", "18-date-picker"), ("开始时间", "19-time-picker")] {
             let control = app.webViews.firstMatch.descendants(matching: .any)
                 .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             guard control.waitForExistence(timeout: 3) else { continue }
             let frame = control.frame
             guard !frame.isEmpty, app.frame.contains(frame) else { continue }
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let outside = close.exists
-                ? origin.withOffset(CGVector(dx: close.frame.midX - 85, dy: close.frame.midY)) : nil
-            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
-            settle()
+            let bottom = submit.exists ? submit.frame.maxY : app.frame.maxY - 100
+            tapPoint(frame.midX, frame.midY)
             capture(image)
-            // The popover may hide the underlying controls from accessibility.
-            if let outside { outside.tap(); settle() } else { tapHeader() }
+            // The system popover can cover the sheet title. Select a day in
+            // the middle of the month, then confirm it before tapping time.
+            if name == "开始日期" {
+                let x = frame.midX + (pad ? 112 : 128)
+                let y = frame.midY - (pad ? 46 : 72)
+                tapPoint(x - 80, y - 154)
+                tapPoint(x, y)
+            } else {
+                let wheels = app.pickerWheels
+                if wheels.count >= 2 {
+                    let minute = wheels.element(boundBy: 1)
+                    if minute.isHittable { minute.swipeUp(velocity: .slow); settle() }
+                }
+                let done = app.buttons.matching(
+                    NSPredicate(format: "label IN %@", ["Done", "完成", "确定"] as NSArray)
+                ).firstMatch
+                if done.exists && done.isHittable { done.tap(); settle() }
+                else { tapPoint(app.frame.midX, bottom - 2) }
+            }
+        }
+        if title.exists && title.isHittable {
+            capture("25-selection")
+            title.tap()
+            if keyboard.waitForExistence(timeout: 4) {
+                title.typeText("Pilot")
+                settle()
+                if submit.exists && submit.isHittable {
+                    submit.tap()
+                    settle()
+                    if !title.exists { capture("26-after-save") }
+                }
+            }
         }
     }
 

@@ -28,14 +28,15 @@ jobs:
           node --test tests/radius.test.mjs ios/Pilot/store.test.mjs
           python3 -B ios/Pilot/check.py
       - name: Build and exercise the Mac app twice
+        id: mac
         timeout-minutes: 6
         run: python3 ios/Mac/build.py --test
       - name: Record Mac results and tested package
         if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
         run: python3 ios/ci/evidence.py .local/mac .local/mac/evidence
       - name: Build and run iPhone and iPad
-        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.mac.outcome == 'success' }}
         run: python3 ios/ci/accept.py --output "$RUNNER_TEMP/parallel-ios"
       - name: Record simulator evidence
-        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.mac.outcome == 'success' }}
         run: python3 ios/ci/evidence.py "$RUNNER_TEMP/parallel-ios/screenshots"

@@ -171,7 +171,7 @@ def orientation(family, udid, build, output):
     try:
         run(*build, "-destination", f"platform=iOS Simulator,id={udid}",
             "-parallel-testing-enabled", "NO", "-only-testing:ParallelUITests/ParallelUITests/testSimulatorRotation",
-            "-resultBundlePath", result, "test-without-building", timeout=450)
+            "-resultBundlePath", result, "test-without-building", timeout=510)
     finally:
         if result.is_dir():
             run("xcrun", "xcresulttool", "export", "attachments", "--path", result, "--output-path", exported)
@@ -181,7 +181,8 @@ def orientation(family, udid, build, output):
                 for item in test["attachments"]:
                     match = re.search(
                         r"parallel-(11-landscape|12-return|14-alt-landscape|15-keyboard|"
-                        r"16-keyboard-scroll|17-keyboard-closed|18-date-picker|19-time-picker)",
+                        r"16-keyboard-scroll|17-keyboard-closed|18-date-picker|19-time-picker|"
+                        r"25-selection|26-after-save)",
                         json.dumps(item))
                     if not match:
                         continue
@@ -234,6 +235,14 @@ def exercise(family, device_type, runtime, bundle, output, build):
             failures.append("offline interaction")
         try:
             orientation(family, udid, build, output)
+            snapshot = data / "Library/Application Support/LocalCalendar/snapshot.json"
+            rows = json.loads(snapshot.read_text(encoding="utf-8"))["rows"]
+            for row in rows:
+                v = row["value"]
+                if v["kind"] == "plan" and v["title"] == "Pilot":
+                    selected = [datetime.fromtimestamp(v[k] / 1000).strftime("%Y-%m-%d %H:%M")
+                                for k in ("start", "end")]
+                    print(family, "XCTest form saved on disk", selected, flush=True)
         except Exception as error:
             print(f"{family} rotation failed: {error}", file=sys.stderr)
             failures.append("rotation")
