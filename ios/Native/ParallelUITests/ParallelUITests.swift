@@ -85,7 +85,6 @@ final class ParallelUITests: XCTestCase {
         // WKWebView exposes the native controls under different AX types on
         // different runtimes. Match their accessible names, not an AX type.
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
         func tapPoint(_ x: CGFloat, _ y: CGFloat) {
             origin.withOffset(CGVector(dx: x, dy: y)).tap()
             settle()
@@ -102,14 +101,15 @@ final class ParallelUITests: XCTestCase {
             // The system popover can cover the sheet title. Select a day in
             // the middle of the month, then confirm it before tapping time.
             if name == "开始日期" {
-                let x = frame.midX + (pad ? 112 : 128)
-                let y = frame.midY - (pad ? 46 : 72)
+                // Both tested iOS 26 popovers are anchored above the field.
+                let x = frame.midX + 128
+                let y = frame.midY - 70
                 tapPoint(x - 80, y - 154)
                 tapPoint(x, y)
             } else {
                 let wheels = app.pickerWheels
                 if wheels.count >= 2 {
-                    let minute = wheels.element(boundBy: 1)
+                    let minute = wheels.element(boundBy: wheels.count - 1)
                     if minute.isHittable { minute.swipeUp(velocity: .slow); settle() }
                 }
                 let done = app.buttons.matching(

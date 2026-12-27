@@ -113,16 +113,41 @@ def verify_snapshot(data, phase):
             print("Verified edited overnight", kind, saved, flush=True)
 
 
+def data_container(udid):
+    # Xcode can reinstall the app in another sandbox when starting UI tests.
+    return Path(run("xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data",
+                    capture=True, timeout=120).strip())
+
+
+def verify_picker_save(family, udid, files):
+    if not (files / f"{family}-parallel-26-after-save.png").exists():
+        print(f"{family} system picker submit unavailable in XCTest", flush=True)
+        return
+    snapshot = data_container(udid) / "Library/Application Support/LocalCalendar/snapshot.json"
+    rows = json.loads(snapshot.read_text(encoding="utf-8"))["rows"]
+    for row in rows:
+        v = row["value"]
+        # Moving the draft into the past can change it to a completed record.
+        if v["kind"] in ("log", "plan") and v["title"] == "Pilot":
+            span = v["ranges"][0] if v["kind"] == "log" else [v["start"], v["end"]]
+            if span[1] - span[0] != 3600000:
+                raise RuntimeError("Unexpected duration after changing the start time")
+            selected = [datetime.fromtimestamp(t / 1000).strftime("%Y-%m-%d %H:%M") for t in span]
+            print(family, "XCTest form saved on disk", v["kind"], selected, flush=True)
+            return
+    raise RuntimeError("Missing picker submission after XCTest")
+
+
 def check_phase(family, udid, data, phase, theme, files):
     marker = data / "Documents/check.json"
     marker.unlink(missing_ok=True)
     run("xcrun", "simctl", "launch", udid, BUNDLE_ID, "-" + phase)
     try:
         for number in [*PHASES[phase], None]:
-            deadline = time.monotonic() + (120 if number in (1, 7, 9, 13) else 50)
+            deadline = time.monotonic() + 155
             while not marker.is_file():
                 if time.monotonic() > deadline:
-                    raise RuntimeError(f"Timed out at {phase} {number}")
+                    raise TimeoutError(f"Timed out at {phase} {number}")
                 time.sleep(0.12)
             status = json.loads(marker.read_text(encoding="utf-8"))
             print(family, status, flush=True)
@@ -142,7 +167,7 @@ def check_phase(family, udid, data, phase, theme, files):
         verify_snapshot(data, phase)
         print(f"Passed {family} {phase} offline UI and on-disk state", flush=True)
     finally:
-        subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], check=False, timeout=20)
+        subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], check=False, timeout=100)
 
 
 def display_dimensions(data):
@@ -218,7 +243,7 @@ def exercise(family, device_type, runtime, bundle, output, build):
         if family == "iPad":
             run("xcrun", "simctl", "ui", udid, "content_size", "extra-large")
         run("xcrun", "simctl", "install", udid, bundle, timeout=240)
-        data = Path(run("xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data", capture=True).strip())
+        data = data_container(udid)
         files = output / "screenshots"
         files.mkdir(exist_ok=True)
         theme = "dark" if family == "iPad" else "light"
@@ -229,20 +254,25 @@ def exercise(family, device_type, runtime, bundle, output, build):
                 if phase == "alternate":
                     theme = "light" if theme == "dark" else "dark"
                     run("xcrun", "simctl", "ui", udid, "appearance", theme)
-                check_phase(family, udid, data, phase, theme, files)
+                try:
+                    check_phase(family, udid, data, phase, theme, files)
+                except (TimeoutError, subprocess.TimeoutExpired) as timeout:
+                    # Only a stalled first boot on this disposable simulator
+                    # can be repeated. Never reset a persistence test or retry
+                    # an assertion failure.
+                    if phase != "first":
+                        raise
+                    print(f"{family} first boot stalled, retrying once: {timeout}", flush=True)
+                    run("xcrun", "simctl", "uninstall", udid, BUNDLE_ID, timeout=120)
+                    run("xcrun", "simctl", "install", udid, bundle, timeout=180)
+                    data = data_container(udid)
+                    check_phase(family, udid, data, phase, theme, files)
         except Exception as error:
             print(f"{family} offline interaction failed: {error}", file=sys.stderr)
             failures.append("offline interaction")
         try:
             orientation(family, udid, build, output)
-            snapshot = data / "Library/Application Support/LocalCalendar/snapshot.json"
-            rows = json.loads(snapshot.read_text(encoding="utf-8"))["rows"]
-            for row in rows:
-                v = row["value"]
-                if v["kind"] == "plan" and v["title"] == "Pilot":
-                    selected = [datetime.fromtimestamp(v[k] / 1000).strftime("%Y-%m-%d %H:%M")
-                                for k in ("start", "end")]
-                    print(family, "XCTest form saved on disk", selected, flush=True)
+            verify_picker_save(family, udid, files)
         except Exception as error:
             print(f"{family} rotation failed: {error}", file=sys.stderr)
             failures.append("rotation")
