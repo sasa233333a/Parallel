@@ -32,7 +32,7 @@
 }
 #root .app .period-segment button,
 #root .app .period-segment::before {
-  border-radius: calc(var(--rad-group) - var(--control-inset));
+  border-radius: var(--rad-track-inner, calc(var(--rad-group) - var(--control-inset)));
 }
 #root .app :is(.brand, .toolbar, .right > .timer-panel) {
   -webkit-app-region: drag;

@@ -281,7 +281,7 @@
   pointer-events: none;
   position: fixed;
   z-index: 80;
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   border: 1px solid var(--cat);
   background: color-mix(in srgb, var(--cat) 18%, transparent);
 }
@@ -455,11 +455,13 @@
 .warning {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 7%, var(--page));
-  border-radius: 0;
-  min-height: 38px;
+  border-radius: var(--rad-control);
+  margin: var(--space-1) var(--space-3);
+  min-height: var(--control);
+  flex: none;
   font-size: var(--text-footnote);
   white-space: normal;
-  padding: 6px;
+  padding: var(--space-2) var(--space-3);
 }
 .warning svg {
   width: 15px;
@@ -759,7 +761,7 @@
   padding: 7px var(--space-2) 7px var(--space-3);
   gap: var(--space-1);
   overflow: hidden;
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   border: 1px solid transparent;
   container-type: inline-size;
 }
@@ -798,7 +800,7 @@
   border: 1px solid var(--border);
   background: var(--rail);
   overflow: hidden;
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   line-height: 1.25;
 }
 .bundle.short {
@@ -867,7 +869,7 @@
 :is(.time-block, .week-event).timer.live-timer {
   border-color: transparent;
   box-shadow: none;
-  border-radius: var(--rad-control) var(--rad-control) 0 0;
+  border-radius: var(--rad-event) var(--rad-event) 0 0;
 }
 :is(.time-block, .week-event).timer.timer-slim {
   padding-block: 0;
@@ -886,7 +888,7 @@
   padding: 0 var(--space-2);
   border: 1px dashed color-mix(in srgb, var(--cat) 43%, var(--page));
   border-top: 0;
-  border-radius: 0 0 var(--rad-control) var(--rad-control);
+  border-radius: 0 0 var(--rad-event) var(--rad-event);
   color: color-mix(in srgb, var(--cat) 58%, var(--ink));
   background: color-mix(in srgb, var(--cat) 5%, var(--page));
   gap: 0;
@@ -1101,7 +1103,7 @@
   z-index: 6;
   inset-inline: var(--inset);
   padding: 2px 7px;
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   border: 1px solid var(--blue);
   color: var(--blue);
   background: color-mix(in srgb, var(--blue) 12%, var(--page));
@@ -1795,6 +1797,7 @@
   gap: var(--space-2);
 }
 .pad-rail .tabs button {
+  border-radius: var(--rad-group);
   min-height: 60px;
   font-size: var(--text-caption);
 }
@@ -1906,6 +1909,13 @@
   color: inherit;
   width: 29px;
   height: 29px;
+}
+@media (pointer: coarse), (max-width: 659px) {
+  .toast .icon,
+  .toast button:not(.icon) {
+    min-height: var(--touch-size);
+    min-width: var(--touch-size);
+  }
 }
 .toast svg {
   width: 15px;

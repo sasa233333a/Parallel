@@ -90,7 +90,7 @@
     mask-composite: exclude;
   }
   .picker-menu::after {
-    inset: -1px;
+    inset: calc(-1 * var(--menu-border));
   }
   .pad-rail::after {
     opacity: 0.65;

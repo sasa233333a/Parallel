@@ -1,7 +1,7 @@
 .setting-row.timer-skins {
   flex-direction: column;
   align-items: stretch;
-  padding-block: var(--space-3);
+  padding-block: var(--space-3) var(--row-padding);
 }
 .skin-choices {
   display: grid;
@@ -14,6 +14,8 @@
   align-items: center;
   position: relative;
   gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
   padding-block: var(--space-2);
   font-size: var(--text-footnote);
   color: var(--ink2);

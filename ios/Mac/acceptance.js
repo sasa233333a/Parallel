@@ -92,7 +92,14 @@ async function _verify(stage) {
     const icon = logo?.getBoundingClientRect()
     if (!Number.isFinite(top) || !Number.isFinite(end) || (icon && icon.top < top && icon.left < end - 1))
       throw new Error('Traffic lights overlap')
-    if (rect.top < top - 1 || !field.contains(document.elementFromPoint(x, y)) ||
+    const stageRect = document.querySelector('.stage').getBoundingClientRect()
+    if (stageRect.top > 1) throw new Error('Detached title bar')
+    for (const node of document.querySelectorAll('.toolbar button,.toolbar input,.toolbar a,.pad-rail button,.sidebar button')) {
+      const r = node.getBoundingClientRect()
+      if (r.width && r.bottom > 0 && r.top < top && r.left < end - 1 && r.right > 0)
+        throw new Error('Control in traffic light area: ' + node.className)
+    }
+    if ((rect.top < top - 1 && rect.left < end) || !field.contains(document.elementFromPoint(x, y)) ||
         document.documentElement.scrollWidth > innerWidth + 1) throw new Error('Blocked toolbar')
     return JSON.stringify([x, y, top, end])
   }

@@ -97,7 +97,7 @@ def snap(page, case, name):
       if (root.dataset.mac) {
         const logo = document.querySelector('.brand img')
         if (logo && logo.offsetWidth && logo.getBoundingClientRect().left < 89) report.errors.push('Mac controls')
-        if (document.querySelector('.toolbar').getBoundingClientRect().top < 32) report.errors.push('drag area')
+        if (document.querySelector('.toolbar').getBoundingClientRect().top > 1) report.errors.push('detached toolbar')
       }
       if (document.querySelector('.warning,.problem')) report.errors.push('unexpected warning')
       return report

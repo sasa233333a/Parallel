@@ -647,7 +647,7 @@
   position: relative;
   font-size: var(--text-caption);
   line-height: 1;
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   flex: none;
   gap: var(--space-1);
   width: 100%;
@@ -1189,7 +1189,7 @@
   gap: 1px;
   text-align: left;
   font-size: var(--text-caption);
-  border-radius: var(--rad-control);
+  border-radius: var(--rad-event);
   padding: 2px var(--space-1);
   line-height: 14px;
   overflow: hidden;

@@ -319,15 +319,35 @@
   --controls-end: var(--mac-controls-end, 90px);
 }
 :root[data-mac] .app .stage {
-  margin-top: var(--title-height);
-  --bar: 48px;
+  margin-top: 0;
+  --bar: 56px;
+}
+:root[data-mac] .app:is(.medium,.phone) .stage > .toolbar {
+  padding-left: var(--controls-end);
+}
+:root[data-mac] .app.medium .calendar-toolbar {
+  gap: 6px;
+  padding-right: 10px;
+}
+:root[data-mac] .app.medium .calendar-toolbar .period-switch {
+  position: static;
+  transform: none;
+}
+:root[data-mac] .app.medium .period-segment {
+  width: clamp(124px, calc(100vw - 794px), 164px);
+}
+:root[data-mac] .app.medium .calendar-toolbar .tools { gap: 2px; }
+:root[data-mac] .app.medium .calendar-toolbar .date-controls > button.icon { width: 28px; }
+:root[data-mac] .app.medium .calendar-toolbar .date-controls .today { width: 44px; }
+:root[data-mac] .app .stage > .toolbar {
+  min-height: var(--bar);
 }
 :root[data-mac] .sheet {
   width: min(440px, calc(100vw - 36px));
   top: var(--mac-title-height, 32px);
   margin: auto;
   max-height: calc(100dvh - var(--mac-title-height, 32px) - 24px);
-  border-radius: var(--rad-surface);
+  border-radius: var(--sheet-radius);
 }
 :root[data-mac] .right { --panel-pad-top: calc(var(--title-height) + var(--space-2)); }
 :root[data-mac] .sidebar { padding-top: 0; }

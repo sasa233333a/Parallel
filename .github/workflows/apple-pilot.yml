@@ -1,7 +1,7 @@
 name: Parallel Apple pilot
 on:
   push:
-    branches: [ios/apple-pilot-20261227]
+    branches: [apple-preview-040]
 permissions:
   contents: read
 concurrency:

@@ -1,13 +1,75 @@
 import AppKit
 import WebKit
 
+@MainActor
+final class CalendarWindow: NSWindow, WKScriptMessageHandler {
+    fileprivate var exclusions: [NSRect]?
+    var testing = false
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        testing ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let rows = message.body as? [[Double]] else { return }
+        exclusions = rows.compactMap { row in
+            guard row.count == 4 else { return nil }
+            return NSRect(x: row[0], y: row[1], width: row[2], height: row[3]).insetBy(dx: -2, dy: -2)
+        }
+    }
+
+    var lights: [NSRect] {
+        [ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { standardWindowButton($0) }.filter { !$0.isHidden }
+            .map { $0.convert($0.bounds, to: nil) }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        guard event.type == .leftMouseDown, let exclusions, attachedSheet == nil else {
+            super.sendEvent(event)
+            return
+        }
+        let p = event.locationInWindow
+        let top = NSPoint(x: p.x, y: frame.height - p.y)
+        guard top.y >= 0, top.y < 44, !lights.contains(where: { $0.insetBy(dx: -5, dy: -5).contains(p) }),
+              !exclusions.contains(where: { $0.contains(top) }) else {
+            super.sendEvent(event)
+            return
+        }
+        if event.clickCount == 2 { performZoom(nil) }
+        else { performDrag(with: event) }
+    }
+}
+
+private let chrome = """
+
+    let pending = false;
+    const update = () => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        const boxes = document.querySelector('dialog[open]') ? [[0,0,innerWidth,innerHeight]] :
+          [...document.querySelectorAll('.toolbar button,.toolbar a,.toolbar input,.sidebar button,.right .timer-panel button,.pad-rail button,.period-segment,.date-controls,.brand,.timer-title,.toolbar h1')]
+            .map(el => el.getBoundingClientRect())
+            .filter(r => r.top < 46 && r.bottom > 0 && r.width)
+            .map(r => [r.x,r.y,r.width,r.height]);
+        window.webkit.messageHandlers.chromeRects.postMessage(boxes);
+      });
+    };
+    new MutationObserver(update).observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['open','class']});
+    addEventListener('resize', update);
+    addEventListener('scroll', update, true);
+    update();
+    """
+
 // Only this file and the three adjacent web assets are exposed to WebKit.
 // In particular, the native data file is outside the web view's read grant.
 @MainActor
 final class CalendarApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     private let index = Bundle.main.resourceURL!.appendingPathComponent("Web/index.html")
     private let check = Acceptance.current
-    private var window: NSWindow!
+    private var window: CalendarWindow!
     private var web: WKWebView!
     private var storage: URL!
     private var appearanceObservation: NSKeyValueObservation?
@@ -50,9 +112,13 @@ final class CalendarApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
         // AppKit continues to own the frame, drag region and all three controls.
         // Only the title text and the material above our background are hidden.
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1230, height: 740),
+        window = CalendarWindow(contentRect: NSRect(x: 0, y: 0, width: 1230, height: 740),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
+        window.testing = check != nil
+        controller.add(window!, contentWorld: .defaultClient, name: "chromeRects")
+        controller.addUserScript(WKUserScript(source: chrome, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: .defaultClient))
         window.title = "Parallel"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true

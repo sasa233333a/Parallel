@@ -29,7 +29,9 @@ function position(menu: HTMLDialogElement, button: HTMLButtonElement) {
   menu.style.setProperty('--menu-width', width + 'px')
   const list = menu.firstElementChild as HTMLElement
   const row = (list.firstElementChild as HTMLElement)?.offsetHeight || 36
-  const frame = 2 + 2 * parseFloat(style.getPropertyValue('--menu-inset') || '7')
+  // Read the resolved inset; the radius tokens can contain calc() expressions.
+  const margin = parseFloat(window.getComputedStyle(list).marginTop || '0')
+  const frame = 2 * (parseFloat(style.borderTopWidth || '0') + margin)
   const ideal = Math.min(360, height, list.scrollHeight + frame)
   const up = below < ideal && above > below
   const space = up ? above : below

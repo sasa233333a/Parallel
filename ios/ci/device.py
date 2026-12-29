@@ -45,8 +45,8 @@ def build(work):
     app = derived / "Build/Products/Release-iphoneos/Parallel.app"
     info = plistlib.loads((app / "Info.plist").read_bytes())
     for key, expected in {
-        "CFBundleIdentifier": "local.parallel.pilot", "CFBundleShortVersionString": "0.3.0",
-        "CFBundleVersion": "3", "MinimumOSVersion": "17.5", "UIDeviceFamily": [1, 2],
+        "CFBundleIdentifier": "local.parallel.pilot", "CFBundleShortVersionString": "0.4.0",
+        "CFBundleVersion": "4", "MinimumOSVersion": "17.5", "UIDeviceFamily": [1, 2],
         "CFBundleSupportedPlatforms": ["iPhoneOS"], "DTPlatformName": "iphoneos",
     }.items():
         print(key, info[key])
