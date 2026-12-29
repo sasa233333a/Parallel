@@ -3,12 +3,27 @@ import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import postcss from 'postcss'
 
-const tokens = new Set(['surface', 'group', 'control', 'inner', 'circle', 'pill', 'tab', 'dock'])
-const allowed = new Set(['0', ...Array.from(tokens, (key) => `var(--rad-${key})`)])
-const windowsThumb = 'calc(var(--rad-group) - var(--control-inset))'
+const tokens = new Set([
+  'surface',
+  'group',
+  'control',
+  'inner',
+  'circle',
+  'pill',
+  'tab',
+  'dock',
+  'sheet',
+  'grouped-sheet',
+  'settings-sheet',
+  'event',
+  'track-inner',
+])
+const allowed = new Set(['0', 'var(--sheet-radius)', ...Array.from(tokens, (key) => `var(--rad-${key})`)])
+const windowsThumb = 'var(--rad-track-inner, calc(var(--rad-group) - var(--control-inset)))'
 const levels = {
-  surface: ['.sheet', '.pad-rail', '.picker-menu', '.toast'],
-  group: ['.setting-group', '.server-origin'],
+  event: ['.time-block', '.week-event', '.bundle', '.month-event', '.week-ghost', '.ghost'],
+  surface: ['.pad-rail', '.picker-menu', '.toast', '.setting-group'],
+  group: ['.server-origin', '.plan-reference', '.pad-rail .tabs button'],
   control: [
     'button',
     'input',
@@ -28,6 +43,7 @@ const expected = new Map(
     selectors.map((selector) => [selector, `var(--rad-${level})`]),
   ),
 )
+expected.set('.sheet', 'var(--sheet-radius)')
 for (const column of ['.sidebar', '.right', '#root .app :is(.sidebar, .right)']) expected.set(column, '0')
 
 function checkRadius(file, decl) {
@@ -61,16 +77,22 @@ function checkRadius(file, decl) {
 
 test('all CSS corners use registered radii and shared surface geometry', () => {
   const defined = new Set()
-  for (const path of globSync(['src/**/*.css', 'windows/**/*.css'])) {
+  for (const path of globSync(['**/*.css', '**/*.scss'], {
+    exclude: ['node_modules/**', 'dist/**', '.local/**'],
+  })) {
     const file = path.replaceAll('\\', '/')
     const css = postcss.parse(readFileSync(path, 'utf8'), { from: path })
     css.walkDecls((decl) => {
+      if (decl.prop === '--sheet-radius') {
+        assert.equal(file, 'src/index.css')
+        assert.match(decl.value, /^var\(--rad-(?:grouped-|settings-)?sheet\)$/)
+      }
       if (decl.prop.startsWith('--rad-')) {
         const name = decl.prop.slice(6)
         assert.equal(file, 'src/index.css', decl.prop)
         assert.equal(decl.parent.selector, ':root', decl.prop)
         assert.ok(!defined.has(name), `Duplicate radius token ${decl.prop}`)
-        if (name === 'pill') assert.equal(decl.value, '999px')
+        if (name === 'pill') assert.equal(decl.value, '9999px')
         else assert.doesNotMatch(decl.value, /[\d.]px\b/i, decl.prop)
         defined.add(name)
       }
@@ -79,4 +101,38 @@ test('all CSS corners use registered radii and shared surface geometry', () => {
     })
   }
   assert.deepEqual(defined, tokens)
+})
+
+test('component code cannot bypass the radius scale', () => {
+  for (const file of globSync(['**/*.{js,jsx,ts,tsx,html}'], {
+    exclude: ['node_modules/**', 'dist/**', '.local/**'],
+  })) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(
+      source,
+      /\bborder(?:[A-Z]\w*)?Radius\b|\bborder-(?:[a-z]+-)*radius\b|\brounded-/,
+      file,
+    )
+  }
+})
+
+test('nested controls and sheets use the actual content insets', () => {
+  const values = new Map()
+  for (const file of ['src/index.css', 'src/CalendarSettings.css']) {
+    postcss.parse(readFileSync(file, 'utf8')).walkDecls(/^--/, (d) => {
+      values.set(d.prop, d.value)
+    })
+  }
+  for (const [outer, inner, inset] of [
+    ['sheet', 'control', 'surface-inset'],
+    ['grouped-sheet', 'group', 'surface-inset'],
+    ['settings-sheet', 'surface', 'surface-inset'],
+    ['surface', 'control', 'space-2'],
+    ['dock', 'tab', 'dock-inset'],
+  ]) {
+    assert.equal(values.get('--rad-' + outer), `calc(var(--rad-${inner}) + var(--${inset}))`)
+  }
+  assert.equal(values.get('--row-padding'), 'var(--space-2)')
+  assert.equal(values.get('--rad-inner'), 'calc(var(--rad-control) - var(--control-inset))')
+  assert.equal(values.get('--rad-track-inner'), 'calc(var(--rad-group) - var(--control-inset))')
 })

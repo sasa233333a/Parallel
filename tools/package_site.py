@@ -21,10 +21,11 @@ def main():
         "docs/hosting.md", "docs/server-address.png", "docs/server-confirm.png",
         "windows/README.md", "server/calendar_store.py",
         "server/duallog_sync_server.py", "server/verify_bundle.py",
-        "dist/index.html", "dist/sw.js", "dist/icon-512.png", "dist/apple-touch-icon.png",
+        "server/admin.py", "server/ADMIN.md", "dist/admin.html", "dist/index.html", "dist/sw.js", "dist/icon-512.png", "dist/apple-touch-icon.png",
         "dist/app.webmanifest", "dist/favicon.svg",
     ]
     index = (ROOT / "dist/index.html").read_text(encoding="utf-8")
+    index += (ROOT / "dist/admin.html").read_text(encoding="utf-8")
     assets = sorted(set(re.findall(r'["\'](/assets/[\w.-]+\.(?:css|js))["\']', index)))
     if not any(asset.endswith(".js") for asset in assets):
         raise ValueError("Run npm run build first")

@@ -6,6 +6,17 @@
 
 ![Parallel 双人日历与复盘，示例账户](docs/calendar.png)
 
+## 1.3.3 新功能
+
+- 新增可选的 [管理页](server/ADMIN.md)，查看服务状态、管理账号与配对、发放注册邀请码和检查脱敏日志。客户端创建账号时可以填写注册邀请码。
+- 统一日历、弹窗与控件圆角，修复 Windows 托盘计时标题裁切。
+
+### 开启管理页
+
+默认关闭。用密码管理器生成独立的随机令牌，只在服务端设置 `PARALLEL_ADMIN_TOKEN`，重启后打开站点的 `/admin`。公网使用 HTTPS。Docker 用户把变量写入受保护的本机 `.env` 后运行 `docker compose up -d`。参见[详细部署步骤](docs/hosting.md#管理页)。
+
+`PARALLEL_REGISTRATION` 支持 `open`、`invite`、`closed`。在后台保存过策略后，数据库设置优先，下面的环境变量示例仅适用于尚未保存策略的站点。仅在代理独占上游并覆盖转发头时配置 `PARALLEL_TRUST_PROXY`，默认值为 `0`。
+
 ## 1.3.2 新功能
 
 - 在「日历显示」的「外观」里可选经典、自嘲熊或咖波。默认使用经典，选择只保存在本机，切换时计时不中断。
@@ -32,7 +43,7 @@
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
-| 一个人在 Windows 上记录时间 | [安装版](https://github.com/sasa233333a/Parallel/releases/latest/download/Parallel-Setup-x64.exe) 或 [便携版](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-windows-x64.exe)。打开就能用，无需账号和服务器 |
+| 一个人在 Windows 上记录时间 | [安装版](https://github.com/sasa233333a/Parallel/releases/latest/download/Parallel-Setup-x64.exe) 或 [便携版](https://github.com/sasa233333a/Parallel/releases/download/v1.3.3/Parallel-1.3.3-windows-x64.exe)。打开就能用，无需账号和服务器 |
 | 已经收到搭档的邀请链接 | 手机直接打开链接。Windows 打开左下角头像 → **双人同步**，粘贴完整链接。[看图文步骤](#连接和邀请搭档) |
 | 我来搭建，供两个人远程使用 | [启动服务器](#选部署方式) → [让另一台设备访问](#让另一台设备访问) → [登录和配对](#连接和邀请搭档) |
 | 只想在本机浏览器使用 | 任选一种方式启动服务器，打开[本机日历](http://127.0.0.1:8127/) 即可。未登录的记录留在当前浏览器 |
@@ -47,18 +58,18 @@
 
 | 设备或环境 | 推荐路线 | 要下载什么 |
 | --- | --- | --- |
-| Windows 电脑，第一次搭建 | [Windows 部署](#windows-部署) | [自托管包 ZIP](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip) |
+| Windows 电脑，第一次搭建 | [Windows 部署](#windows-部署) | [自托管包 ZIP](https://github.com/sasa233333a/Parallel/releases/download/v1.3.3/Parallel-1.3.3-self-hosted.zip) |
 | Ubuntu 或 Debian，有终端或 SSH | [Linux 部署](#linux-部署) | 同一个自托管包，下文有下载命令 |
-| 已安装 Docker 的电脑、服务器或 NAS | [Docker 部署](#docker-部署) | [源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.2.zip)，包含 `compose.yaml` |
+| 已安装 Docker 的电脑、服务器或 NAS | [Docker 部署](#docker-部署) | [源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.3.zip)，包含 `compose.yaml` |
 | macOS | 可尝试 [Docker 部署](#docker-部署) | 使用 Docker Desktop，暂未在 macOS 实测 |
 
-以下步骤按 [v1.3.2](https://github.com/sasa233333a/Parallel/releases/tag/v1.3.2) 编写。自托管包已包含编译好的网页和 SQLite 服务端代码，无需安装 Node.js 或单独搭建数据库。Docker 会在容器内构建网页。服务器关机、休眠或断网时，其他设备无法实时同步。
+以下步骤按 [v1.3.3](https://github.com/sasa233333a/Parallel/releases/tag/v1.3.3) 编写。自托管包已包含编译好的网页和 SQLite 服务端代码，无需安装 Node.js 或单独搭建数据库。Docker 会在容器内构建网页。服务器关机、休眠或断网时，其他设备无法实时同步。
 
 ### Windows 部署
 
 **1. 安装 Python。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装 Python 3，推荐 3.13 或 3.14。安装后重新打开 PowerShell，输入 `py -3 --version`。看到 `Python 3.13.x` 或 `Python 3.14.x` 就可以继续。如果用的是 Python 安装管理器，可运行 `py install 3.13`。电脑有多个版本时，可把下文的 `py -3` 换成 `py -3.13` 选用已安装的 3.13。[Windows 安装说明](https://docs.python.org/3/using/windows.html)
 
-**2. 解压并打开终端。** 下载 [Parallel-1.3.2-self-hosted.zip](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip)，右键选择「全部解压」。打开解压后的文件夹，直到能同时看到 `start.py`、`requirements.txt` 和 `dist`。点击资源管理器顶部地址栏，输入 `powershell` 并回车。
+**2. 解压并打开终端。** 下载 [Parallel-1.3.3-self-hosted.zip](https://github.com/sasa233333a/Parallel/releases/download/v1.3.3/Parallel-1.3.3-self-hosted.zip)，右键选择「全部解压」。打开解压后的文件夹，直到能同时看到 `start.py`、`requirements.txt` 和 `dist`。点击资源管理器顶部地址栏，输入 `powershell` 并回车。
 
 **3. 首次运行。** 把下面三行依次粘贴到刚打开的窗口。前两行创建独立的 Python 环境并安装依赖，最后一行启动日历。
 
@@ -84,19 +95,19 @@ sudo apt install -y python3 python3-venv curl
 python3 --version
 ```
 
-**2. 下载安装包。** 如果服务器下载 GitHub 文件很慢，也可以在自己的电脑[下载自托管包](https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip)，用 SFTP 上传到服务器的 `~/parallel-server/` 目录，命名为 `parallel.zip`，跳过下面的 `curl` 命令。
+**2. 下载安装包。** 如果服务器下载 GitHub 文件很慢，也可以在自己的电脑[下载自托管包](https://github.com/sasa233333a/Parallel/releases/download/v1.3.3/Parallel-1.3.3-self-hosted.zip)，用 SFTP 上传到服务器的 `~/parallel-server/` 目录，命名为 `parallel.zip`，跳过下面的 `curl` 命令。
 
 ```bash
 mkdir -p "$HOME/parallel-server"
 cd "$HOME/parallel-server"
-curl -fL --retry 2 --max-time 90 https://github.com/sasa233333a/Parallel/releases/download/v1.3.2/Parallel-1.3.2-self-hosted.zip -o parallel.zip
+curl -fL --retry 2 --max-time 90 https://github.com/sasa233333a/Parallel/releases/download/v1.3.3/Parallel-1.3.3-self-hosted.zip -o parallel.zip
 ```
 
 **3. 解压并启动。** 确认下载完成后，在同一个终端执行。
 
 ```bash
 python3 -m zipfile -e parallel.zip .
-cd Parallel-1.3.2
+cd Parallel-1.3.3
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python start.py
@@ -122,8 +133,8 @@ cat > "$HOME/.config/systemd/user/parallel-calendar.service" <<'EOF'
 Description=Parallel calendar
 
 [Service]
-WorkingDirectory=%h/parallel-server/Parallel-1.3.2
-ExecStart=%h/parallel-server/Parallel-1.3.2/.venv/bin/python start.py
+WorkingDirectory=%h/parallel-server/Parallel-1.3.3
+ExecStart=%h/parallel-server/Parallel-1.3.3/.venv/bin/python start.py
 Environment=PARALLEL_REGISTRATION=closed
 Restart=on-failure
 RestartSec=5
@@ -144,12 +155,12 @@ systemctl --user status parallel-calendar --no-pager
 
 **1. 准备 Docker。** Windows 或 macOS 可安装并启动 [Docker Desktop](https://docs.docker.com/compose/install/)，Linux 可安装 [Docker Engine](https://docs.docker.com/engine/install/) 和 [Compose 插件](https://docs.docker.com/compose/install/linux/)。在终端运行 `docker compose version` 和 `docker info`，确认能看到 Compose 版本和运行中的 Docker 服务信息。Windows 的 Docker Desktop 需要使用 Linux 容器。
 
-**2. 下载源码。** 下载 [v1.3.2 源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.2.zip) 并完整解压。打开同时包含 `compose.yaml` 和 `Dockerfile` 的目录，在这里打开终端。文件名带 `self-hosted` 的包用于前两种路线，里面没有 Compose 配置。
+**2. 下载源码。** 下载 [v1.3.3 源码 ZIP](https://github.com/sasa233333a/Parallel/archive/refs/tags/v1.3.3.zip) 并完整解压。打开同时包含 `compose.yaml` 和 `Dockerfile` 的目录，在这里打开终端。文件名带 `self-hosted` 的包用于前两种路线，里面没有 Compose 配置。
 
 也可以用 Git 获取同一版本。已经解压源码的用户跳过这两行。
 
 ```sh
-git clone --branch v1.3.2 --depth 1 https://github.com/sasa233333a/Parallel.git
+git clone --branch v1.3.3 --depth 1 https://github.com/sasa233333a/Parallel.git
 cd Parallel
 ```
 

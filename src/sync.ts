@@ -492,6 +492,7 @@ export const messages: Record<string, string> = {
   password: '密码需要 8 到 256 个字符',
   email: '请输入有效邮箱',
   registered: '这个邮箱已注册，请登录',
+  registration_code: '请填写有效的注册邀请码，配对码不能用于注册',
   registration_closed: '本站已关闭注册，请联系部署者。',
   name: '昵称需要 1 到 24 个字',
   credentials: '邮箱或密码不正确',
@@ -1014,10 +1015,10 @@ export class Planner {
       }
     }
   }
-  async login(email: string, password: string, displayName?: string) {
+  async login(email: string, password: string, displayName?: string, registrationCode?: string) {
     const session = await this.api<Session>(
       'auth/' + (displayName === undefined ? 'login' : 'register'),
-      { email, password, displayName },
+      { email, password, displayName, registrationCode },
     )
     await this.useSession(session)
   }

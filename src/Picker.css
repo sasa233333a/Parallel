@@ -62,7 +62,7 @@
   padding: 0;
   color: var(--ink);
   background: var(--sheet-glass);
-  border: 1px solid transparent;
+  border: var(--menu-border) solid transparent;
   border-radius: var(--rad-surface);
   box-shadow: var(--shadow);
   width: max-content;

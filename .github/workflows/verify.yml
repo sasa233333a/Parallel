@@ -20,7 +20,10 @@ jobs:
       - run: npm run verify
       - name: Verify self-hosted container
         run: |
+          docker compose config --quiet
+          export PARALLEL_ADMIN_TOKEN="$(openssl rand -hex 32)"
           docker compose up -d --build --wait
+          curl --fail --silent http://127.0.0.1:8127/admin | grep -q '/assets/admin-'
           python server/verify_bundle.py --origin http://127.0.0.1:8127
       - if: always()
         run: docker compose down

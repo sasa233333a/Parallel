@@ -38,14 +38,14 @@
   --fill: #e9ebf0;
   --ink: #191b20;
   --ink2: #454951;
-  --secondary: #686d78;
-  --quiet: #787f8b;
+  --secondary: #585f6b;
+  --quiet: #606773;
   --border: #dedfe4;
   --soft: #ebecef;
   --grid: #e8e8eb;
   --minor: #f3f3f5;
   --blue: #0667d5;
-  --action: #0974ee;
+  --action: #0669dc;
   --segment-track: var(--group);
   --segment-selected: var(--page);
   --now: #ed4035;
@@ -72,8 +72,9 @@
   --panel-section-gap: var(--space-4);
   --panel-title-gap: var(--space-2);
   --panel-header-height: 28px;
-  --menu-inset: 7px; /* Plus the 1px menu border, matching surface minus control. */
-  --toast-inset: var(--space-2);
+  --menu-border: 1px;
+  --menu-inset: calc(var(--rad-surface) - var(--rad-control) - var(--menu-border));
+  --toast-inset: calc(var(--rad-surface) - var(--rad-control));
   --stripe: 3px;
   --stripe-narrow: 2px;
   --touch-size: 44px;
@@ -85,12 +86,17 @@
   --tab-height: 52px;
   --dock-inset: var(--space-1);
   /* The only rounded rectangle levels. Inset thumbs follow the outer curve. */
-  --rad-surface: var(--space-4);
+  --rad-surface: calc(var(--rad-control) + var(--space-2));
+  --rad-settings-sheet: calc(var(--rad-surface) + var(--surface-inset));
+  --rad-sheet: calc(var(--rad-control) + var(--surface-inset));
+  --rad-grouped-sheet: calc(var(--rad-group) + var(--surface-inset));
+  --rad-event: var(--rad-control);
+  --rad-track-inner: calc(var(--rad-group) - var(--control-inset));
   --rad-group: var(--space-3);
   --rad-control: var(--space-2);
   --rad-inner: calc(var(--rad-control) - var(--control-inset));
   --rad-circle: 50%;
-  --rad-pill: 999px;
+  --rad-pill: 9999px;
   --rad-tab: calc(var(--tab-height) / 2);
   --rad-dock: calc(var(--rad-tab) + var(--dock-inset));
   --field-height: 40px;
@@ -103,7 +109,7 @@
   --stroke: 1.8;
   --icon: 18px;
   --icon-small: 16px;
-  --divider: light-dark(#3c3c431b, #ffffff1c);
+  --divider: light-dark(#3c3c4326, #ffffff26);
   --rule: 1px solid var(--divider);
   --field-fill: light-dark(#1c1c240d, #ffffff12);
   --study: #116cd7;
@@ -434,6 +440,11 @@ small,
   font-size: var(--text-body);
   font-weight: 600;
 }
+.sheet :is(.primary, .secondary, .danger-fill, .segments button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: var(--space-1);
+}
 .primary {
   background: var(--action);
   color: white;
@@ -559,7 +570,8 @@ small,
   z-index: 50;
   border: none;
   padding: 0;
-  border-radius: var(--rad-surface);
+  --sheet-radius: var(--rad-sheet);
+  border-radius: var(--sheet-radius);
   overflow: hidden;
   width: min(440px, calc(100vw - 36px));
   max-width: 100vw;
@@ -568,6 +580,12 @@ small,
   color: var(--ink);
   box-shadow: var(--shadow);
   margin: auto;
+}
+.sheet:has(.sheet-body > .group:only-child > .line, .form-stack > .group:last-child > .line, .timer-options) {
+  --sheet-radius: var(--rad-grouped-sheet);
+}
+.sheet:has(.calendar-settings) {
+  --sheet-radius: var(--rad-settings-sheet);
 }
 .sheet[open] {
   animation: pop 0.24s var(--spring);
@@ -634,7 +652,7 @@ small,
   gap: 0;
 }
 .group h3 {
-  padding: 5px 2px;
+  padding: var(--space-1) 0;
 }
 .group > .line + .line {
   border-top: var(--rule);
@@ -675,6 +693,22 @@ small,
 }
 .line > svg:last-child {
   color: var(--secondary);
+}
+/* Rows share one continuous surface. Keep focus inside the scroll clip. */
+.sheet-body .group:has(> .line:first-child):not(.conflict, .plan-reference, .times) {
+  background: var(--group-glass);
+  border-radius: var(--rad-group);
+  padding-inline: var(--space-3);
+}
+.sheet-body .group > .line:focus-visible,
+.sheet-body .segments button:focus-visible {
+  outline-offset: -2px;
+}
+.plan-reference > .field-button {
+  border-radius: var(--rad-group);
+}
+.plan-reference > .field-button:not(:last-child) {
+  border-radius: var(--rad-group) var(--rad-group) 0 0;
 }
 .plan-reference {
   background: var(--group);
@@ -930,12 +964,32 @@ small,
   .text-button:hover {
     background: var(--touch);
   }
-  .primary:hover,
+  .segments button:not([aria-pressed='true'], :disabled):hover,
+  .secondary:not(:disabled):hover,
+  .field-button:hover {
+    background-color: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  .danger-fill:not(:disabled):hover,
+  .primary:not(:disabled):hover,
   .create:hover {
     filter: brightness(0.95);
   }
   .line:is(button):hover {
     color: var(--blue);
+  }
+}
+@media (pointer: coarse), (max-width: 659px), (max-height: 520px) {
+  .sheet {
+    --field-height: var(--touch-size);
+    --row-height: 48px;
+  }
+  .sheet .segments button,
+  .sheet .text-button,
+  .sheet-head .icon {
+    min-height: var(--touch-size);
+  }
+  .sheet-head .icon {
+    width: var(--touch-size);
   }
 }
 @media (max-width: 659px), (max-height: 520px) {
@@ -957,7 +1011,7 @@ small,
   .sheet {
     width: min(100%, 560px);
     max-height: calc(var(--viewport, 100dvh) - max(8px, var(--safe-t)));
-    border-radius: var(--rad-surface) var(--rad-surface) 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     margin: auto auto 0;
   }
   .sheet[open] {
@@ -985,9 +1039,6 @@ small,
   }
 }
 @media (max-width: 360px) {
-  .sheet {
-    --surface-inset: var(--space-3);
-  }
   .times label {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -1002,12 +1053,6 @@ small,
   }
   .form-actions > * {
     padding-inline: 6px;
-  }
-  .sheet-head {
-    padding-inline: 44px;
-  }
-  .sheet-head .icon {
-    right: var(--surface-inset);
   }
   .sheet-head h2 {
     font-size: var(--text-title);

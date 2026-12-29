@@ -50,6 +50,7 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
   const [mode, selectMode] = useState('login')
   const [email, setEmail] = useState(session?.account.email || '')
   const [password, setPassword] = useState('')
+  const [registrationCode, setRegistrationCode] = useState('')
   const [name, setName] = useState(session?.account.displayName || '')
   const [code, setCode] = useState(incoming)
   const [preview, setPreview] = useState('')
@@ -103,7 +104,13 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
     if (login) {
       if (ofKind(entries, 'timer').some((t) => t.owner === me) && me === LOCAL)
         throw Error('timerBeforeLogin')
-      await planner.login(email.trim(), password, mode === 'register' ? name.trim() : undefined)
+      await planner.login(
+        email.trim(),
+        password,
+        mode === 'register' ? name.trim() : undefined,
+        mode === 'register' ? registrationCode.trim() || undefined : undefined,
+      )
+      setRegistrationCode('')
       setPassword('')
       setName(planner.view.session?.account.displayName || '')
       await planner.sync()
@@ -225,6 +232,16 @@ export function Account({ incoming = '', connect = false }: { incoming?: string;
               required
               onChange={(e) => setPassword(e.target.value)}
             />
+            {mode === 'register' && (
+              <input
+                aria-label="注册邀请码"
+                placeholder="注册邀请码（按需填写）"
+                value={registrationCode}
+                onChange={(e) => setRegistrationCode(e.target.value)}
+                autoComplete="off"
+                maxLength={32}
+              />
+            )}
             <button className="primary" disabled={busy}>
               {busy ? '正在连接…' : mode === 'login' ? '登录' : '创建账户'}
             </button>

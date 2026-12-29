@@ -42,6 +42,27 @@ Windows 客户端 1.1.0 起，打开头像 → **双人同步**，输入 HTTPS �
 
 请使用最终对外地址生成邀请。本机回环地址只指向打开链接的那台设备。不要把邀请链接放进环境变量、工单或公开仓库。详见 [Windows 连接和切换说明](../windows/README.md)。
 
+## 管理页
+
+默认关闭。用密码管理器生成至少 32 个随机字节并编码为 URL 安全文本，作为独立管理令牌。只在服务器保存。Windows 可在启动服务前执行以下命令。
+
+```powershell
+$env:PARALLEL_ADMIN_TOKEN = [Net.NetworkCredential]::new('', (Read-Host '管理令牌' -AsSecureString)).Password
+python start.py
+```
+
+Linux 可用权限为 600 的 systemd EnvironmentFile。Docker Compose 在源码目录的私有 `.env` 中配置下列变量，等号后填入生成的令牌，留空会关闭后台。禁止提交该文件。
+
+```dotenv
+PARALLEL_ADMIN_TOKEN=
+PARALLEL_REGISTRATION=closed
+PARALLEL_TRUST_PROXY=0
+```
+
+重启服务或运行 `docker compose up -d` 后访问 http://127.0.0.1:8127/admin 。远程访问使用 HTTPS，禁止缓存后台与 API。只有可信代理独占后端连接、覆盖客户端转发头时才开启代理信任。令牌轮换后重启，旧管理会话失效。详见[后台操作与代理配置](../server/ADMIN.md)。
+
+注册邀请码与配对码用途不同。先创建邀请码，再切换为 `invite`。在后台保存过策略后，SQLite 中的设置优先，此后请直接在管理页修改。下列环境变量步骤适用于尚未在后台保存策略的站点。
+
 ## 关闭新账号注册
 
 初次运行允许创建账号。在受信任的网络内先完成注册。准备公开给外网前，把环境变量 `PARALLEL_REGISTRATION` 设为 `closed` 并重启进程。已有账号仍能登录和配对。Compose 用户可以在源码根目录创建 `.env`，写入以下内容后再执行 `docker compose up -d`。
@@ -80,7 +101,9 @@ PARALLEL_REGISTRATION=closed
 | `PARALLEL_PORT` | `8127` | 监听端口 |
 | `PARALLEL_DATA` | `~/.parallel/data` | 数据目录，须位于网页目录之外 |
 | `PARALLEL_WEB` | 仓库根目录的 `dist` | 已构建的网页 |
-| `PARALLEL_REGISTRATION` | `open` | 仅 `open` 允许注册 |
+| `PARALLEL_REGISTRATION` | `open` | 开放、邀请码或关闭，后台设置优先 |
+| `PARALLEL_ADMIN_TOKEN` | 空 | 留空关闭管理页 |
+| `PARALLEL_TRUST_PROXY` | `0` | 可信反向代理设为 `1`，Cloudflare Tunnel 独占时可设为 `cloudflare` |
 
 - 健康检查可访问 `/api/health`。在发行包根目录执行 `python server/verify_bundle.py --origin http://127.0.0.1:8127` 可以比对当前构建的页面资源。
 - 服务端将账户、日历、历史修订和会话存放在 SQLite。服务器管理者可以读取服务器上的日历数据。请限制数据目录访问权限。停服后备份整个数据目录，恢复时也要先停服。不要将数据库、备份或环境文件提交到 Git。

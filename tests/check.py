@@ -11,6 +11,7 @@ import duallog_sync_server as api
 
 
 def main():
+    subprocess.run([sys.executable, "-B", "server/test_admin.py", "-v"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-B", "server/test_calendar.py", "-v"], cwd=ROOT, check=True)
     with (
         tempfile.TemporaryDirectory(prefix="duallog-test-") as location,

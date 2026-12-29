@@ -5,6 +5,8 @@ services:
     ports:
       - "127.0.0.1:8127:8127"
     environment:
+      PARALLEL_ADMIN_TOKEN: ${PARALLEL_ADMIN_TOKEN:-}
+      PARALLEL_TRUST_PROXY: ${PARALLEL_TRUST_PROXY:-0}
       PARALLEL_REGISTRATION: ${PARALLEL_REGISTRATION:-open}
     volumes:
       - calendar:/data

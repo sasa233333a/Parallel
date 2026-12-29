@@ -126,9 +126,12 @@ namespace DualLog
                         play.Width != Math.Round(TimerDrawer.ActionSize * scale) || stop.Size != play.Size ||
                         play.Top != stop.Top || play.Left - stop.Right != Math.Round(TimerDrawer.ActionGap * scale))
                         throw new InvalidOperationException("Mismatched tray buttons");
-                    foreach (Control label in popup.Controls)
-                        if (label.Text == "01:23:45" && label.PreferredSize.Width > label.Width)
-                            throw new InvalidOperationException("Tray stopwatch clipped");
+                    var heading = popup.Controls.OfType<Label>().Single(c => c.Text == "阅读专业文献");
+                    var stopwatch = popup.Controls.OfType<Label>().Single(c => c.Text == "01:23:45");
+                    if (heading.Height < heading.PreferredHeight || heading.Bottom > stopwatch.Top)
+                        throw new InvalidOperationException("Tray title clipped at scale " + scale);
+                    if (stopwatch.PreferredSize.Width > stopwatch.Width)
+                        throw new InvalidOperationException("Tray stopwatch clipped");
                     foreach (var point in new[] { new Point(-5, 1040), new Point(-1910, 5) })
                         if (!screen.Contains(new Rectangle(TimerDrawer.Position(screen, point, popup.Size, 10), popup.Size)))
                             throw new InvalidOperationException("Tray placement");

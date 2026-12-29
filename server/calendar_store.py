@@ -8,6 +8,7 @@ import io
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -37,6 +38,14 @@ CREATE TABLE IF NOT EXISTS users(
  password TEXT NOT NULL, room TEXT NOT NULL, seen INTEGER DEFAULT 0,
  profile_rev INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS user_room ON users(room);
+CREATE TABLE IF NOT EXISTS signup_policy(id INTEGER PRIMARY KEY, mode TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS signup_codes(
+ code TEXT PRIMARY KEY,note TEXT NOT NULL,quota INTEGER,expires INTEGER,revoked INTEGER);
+CREATE TABLE IF NOT EXISTS signup_uses(
+ code TEXT REFERENCES signup_codes(code),user TEXT PRIMARY KEY REFERENCES users(id),at INTEGER);
+CREATE INDEX IF NOT EXISTS uses_by_code ON signup_uses(code);
+CREATE TABLE IF NOT EXISTS service_log(
+ at INTEGER,level TEXT,actor TEXT,event TEXT,status INTEGER,ms INTEGER);
 CREATE TABLE IF NOT EXISTS avatars(
  owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  version TEXT NOT NULL, image BLOB NOT NULL CHECK(length(image) <= 49152));
@@ -114,6 +123,10 @@ def initialize(path: Path):
     # Existing pairs predate shared labels. Reconciliation writes only missing
     # or different definitions and leaves event IDs, timings and references alone.
     with transaction(path) as db:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+        for field in ("created", "synced"):
+            if field not in columns:
+                db.execute(f"ALTER TABLE users ADD COLUMN {field} INTEGER")
         if not any(row["name"] == "profile_rev" for row in db.execute("PRAGMA table_info(users)")):
             db.execute("ALTER TABLE users ADD COLUMN profile_rev INTEGER NOT NULL DEFAULT 0")
         pairs = db.execute(
@@ -236,19 +249,36 @@ def updated_profile(db, owner, room):
     return profile(db, one(db, "SELECT * FROM users WHERE id=?", owner))
 
 
+def registration_policy(db):
+    row = one(db, "SELECT mode FROM signup_policy WHERE id=1")
+    mode = row[0] if row else os.environ.get("PARALLEL_REGISTRATION", "open")
+    return mode if mode in ("open", "invite") else "closed"
+
+
 def authenticate(db, body, register):
     email = address(body.get("email"))
     password = body.get("password")
     user = one(db, "SELECT * FROM users WHERE email=?", email)
     if register:
+        mode = registration_policy(db)
+        check(mode != "closed", "registration_closed", 403)
+        code = body.get("registrationCode") or ""
+        check(isinstance(code, str))
+        code = code.strip().lower()
+        if mode == "invite" or code:
+            check(one(db, """SELECT 1 FROM signup_codes c WHERE code=? AND revoked=0
+                  AND expires>? AND quota>(SELECT count(*) FROM signup_uses WHERE code=c.code)""",
+                      code, now()), "registration_code", 403)
         check(not user, "registered", 409)
         name = str(body.get("displayName") or "").strip() or email.split("@")[0][:24]
         check(1 <= len(name) <= 24, "name")
         db.execute(
-            "INSERT INTO users(id,email,name,password,room) VALUES(?,?,?,?,?)",
-            (uid("u"), email, name, password_hash(password), uid("r")),
+            "INSERT INTO users(id,email,name,password,room,created) VALUES(?,?,?,?,?,?)",
+            (uid("u"), email, name, password_hash(password), uid("r"), now()),
         )
         user = one(db, "SELECT * FROM users WHERE email=?", email)
+        if code:
+            db.execute("INSERT INTO signup_uses VALUES(?,?,?)", (code, user["id"], now()))
     else:
         encoded = user["password"] if user else "0" * 32 + "." + "0" * 128
         candidate = password_hash(password, encoded.split(".")[0])

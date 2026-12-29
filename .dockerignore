@@ -2,6 +2,8 @@
 !package*.json
 !tsconfig*.json
 !index.html
+!admin.html
+!server/admin.py
 !vite.config.ts
 !release-notes.json
 !public/

@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-fund --no-audit
-COPY tsconfig*.json index.html vite.config.ts release-notes.json ./
+COPY tsconfig*.json index.html admin.html vite.config.ts release-notes.json ./
 COPY public ./public
 COPY src ./src
 RUN npm run build
@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && useradd --create-home --uid 10001 parallel \
     && install -d -m 700 -o parallel -g parallel /data
 COPY --from=build /build/dist ./dist
-COPY server/calendar_store.py server/duallog_sync_server.py ./server/
+COPY server/admin.py server/calendar_store.py server/duallog_sync_server.py ./server/
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 USER parallel
 VOLUME /data

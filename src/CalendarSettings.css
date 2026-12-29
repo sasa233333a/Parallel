@@ -10,13 +10,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  --row-padding: var(--field-pad);
+  --row-padding: var(--space-2);
   --setting-width: min(65%, 224px);
 }
 .setting-group {
   background: var(--setting-card);
   box-shadow: 0 0 0 1px light-dark(#00000006, #ffffff08);
-  border-radius: var(--rad-group);
+  border-radius: var(--rad-surface);
 }
 .setting-row {
   display: flex;
@@ -31,16 +31,17 @@
   font-size: var(--text-body);
   font-weight: 450;
   line-height: 1.4;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-radius: 0;
 }
 .setting-row:first-child {
-  border-start-start-radius: var(--rad-group);
-  border-start-end-radius: var(--rad-group);
+  border-start-start-radius: var(--rad-surface);
+  border-start-end-radius: var(--rad-surface);
 }
 .setting-row:last-child {
-  border-end-start-radius: var(--rad-group);
-  border-end-end-radius: var(--rad-group);
+  border-end-start-radius: var(--rad-surface);
+  border-end-end-radius: var(--rad-surface);
 }
 .setting-row + .setting-row::before {
   content: '';
@@ -54,13 +55,17 @@
   width: var(--icon-small);
   height: var(--icon-small);
 }
+.setting-row .segments,
+.hour-range {
+  flex: none;
+}
 .setting-row .segments {
   width: var(--setting-width);
   min-width: 0;
 }
 .hour-range {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   width: var(--setting-width);
   align-items: center;
   gap: var(--space-2);
@@ -198,7 +203,7 @@
 @media (min-width: 660px) and (max-height: 560px) {
   .sheet:has(.calendar-settings) {
     width: min(760px, 100vw - 2 * max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
-    border-radius: var(--rad-surface);
+    border-radius: var(--sheet-radius);
     margin: auto;
   }
   .calendar-settings {

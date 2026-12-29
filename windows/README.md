@@ -1,4 +1,4 @@
-# Parallel for Windows 1.3.2
+# Parallel for Windows 1.3.3
 
 从 [GitHub Releases](https://github.com/sasa233333a/Parallel/releases/latest) 下载安装包 `Parallel-Setup-x64.exe` 或名称含 `windows-x64` 的单文件版。需要 64 位 Windows、.NET Framework 4.8 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。本机已具备运行时就能离线首次启动。
 

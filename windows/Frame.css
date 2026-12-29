@@ -32,7 +32,7 @@
 }
 #root .app .period-segment button,
 #root .app .period-segment::before {
-  border-radius: calc(var(--rad-group) - var(--control-inset));
+  border-radius: var(--rad-track-inner, calc(var(--rad-group) - var(--control-inset)));
 }
 /* Keep the wide picker centered without introducing a transformed layer
    when the stage first crosses the calendar toolbar breakpoint. */

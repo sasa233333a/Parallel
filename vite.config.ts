@@ -5,12 +5,14 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
 export default defineConfig({
+  build: { rolldownOptions: { input: ['index.html', 'admin.html'] } },
   server: { host: '127.0.0.1', proxy: { '/api': 'http://127.0.0.1:8127' } },
   plugins: [
     react(),
     {
       name: 'parallel-version',
-      transformIndexHtml() {
+      transformIndexHtml(_, context) {
+        if (context.path === '/admin.html') return []
         const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
         const notes: Record<string, string[]> = JSON.parse(
           readFileSync('release-notes.json', 'utf8'),
@@ -58,7 +60,9 @@ export default defineConfig({
           '/apple-touch-icon.png',
           '/icon-512.png',
           '/app.webmanifest',
-          ...readdirSync('dist/assets').map((n) => '/assets/' + n),
+          ...readdirSync('dist/assets')
+            .filter((n) => !n.startsWith('admin-'))
+            .map((n) => '/assets/' + n),
         ]
         const code = readFileSync('src/offline.js', 'utf8')
         const hash = createHash('sha256')

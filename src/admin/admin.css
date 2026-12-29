@@ -1,0 +1,422 @@
+#admin {
+  height: 100%;
+  overflow: auto;
+  background: var(--group);
+  overflow-wrap: anywhere;
+  --glass: color-mix(in srgb, var(--rail) 84%, transparent);
+  --muted: light-dark(#575d67, #bcc1cc);
+  --positive: light-dark(#107345, #52cc93);
+  --negative: light-dark(#bb2923, #ff837a);
+}
+#admin :is(button, select, input) {
+  min-height: var(--touch-size);
+  font-variant-numeric: tabular-nums;
+}
+#admin button {
+  padding: 0 var(--space-3);
+  color: var(--blue);
+  cursor: pointer;
+  white-space: normal;
+}
+#admin button:hover:not(:disabled) {
+  background: var(--fill);
+}
+#admin button:disabled {
+  cursor: default;
+}
+#admin button.adm-primary,
+#admin button.adm-destructive {
+  color: white;
+  background: light-dark(#0667d5, #0063cd);
+  font-weight: 600;
+}
+#admin button.adm-destructive {
+  background: #bc2b25;
+}
+#admin button:is(.adm-primary, .adm-destructive):hover:not(:disabled) {
+  filter: brightness(0.92);
+  background-color: #0859b6;
+}
+#admin button.adm-destructive:hover:not(:disabled) {
+  background: #b22b25;
+}
+#admin :is(h1, h2, p) {
+  margin: 0;
+}
+#admin h1 {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+#admin h2 {
+  font-size: var(--text-body);
+  color: var(--ink2);
+  margin: 0 0 var(--space-2) var(--space-3);
+}
+#admin p {
+  color: var(--muted);
+}
+#admin small {
+  display: block;
+  font-size: var(--text-footnote);
+  color: var(--muted);
+  margin-top: 2px;
+}
+#admin .adm-red {
+  color: var(--negative);
+}
+#admin .adm-good {
+  color: var(--positive);
+}
+#admin select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--page);
+  border: none;
+  border-radius: var(--rad-control);
+  padding: 0 var(--space-2);
+}
+.adm-brand,
+.adm-flex,
+.adm-actions,
+.adm-summary,
+.adm-box > div,
+.adm-shell summary,
+.adm-shell header,
+.adm-shell footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.adm-brand {
+  font-size: var(--text-title-sm);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.adm-brand img {
+  width: 34px;
+}
+.adm-flex,
+.adm-shell header,
+.adm-shell footer {
+  justify-content: space-between;
+}
+.adm-login {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 64px var(--space-4);
+  position: relative;
+}
+.adm-login > button {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+.adm-login form {
+  width: min(100%, 380px);
+  background: var(--page);
+  padding: 32px;
+  display: grid;
+  gap: var(--space-4);
+  text-align: center;
+  border-radius: var(--rad-surface);
+}
+.adm-login .adm-brand {
+  justify-content: center;
+  margin-bottom: var(--space-2);
+}
+#admin .adm-login p {
+  margin-top: -8px;
+  margin-bottom: var(--space-2);
+}
+.adm-shell {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.adm-shell aside {
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+  border-right: var(--rule);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  overflow: auto;
+}
+.adm-shell .adm-brand {
+  margin: var(--space-3) var(--space-3) 36px;
+}
+.adm-shell nav {
+  display: grid;
+  gap: var(--space-1);
+}
+#admin nav button {
+  justify-content: flex-start;
+  color: var(--ink);
+  font-size: var(--text-callout);
+  gap: var(--space-3);
+}
+#admin nav svg,
+.adm-box > div > svg {
+  color: var(--blue);
+}
+#admin nav button[aria-current] {
+  background: var(--touch);
+  color: var(--blue);
+  font-weight: 600;
+}
+.adm-shell footer {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+.adm-shell main {
+  overflow: auto;
+  padding: 0 max(5%, (100% - 820px)/2) 48px;
+}
+.adm-shell header {
+  padding: 28px 0 var(--space-6);
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--group) 88%, transparent);
+  backdrop-filter: blur(22px);
+  z-index: 1;
+}
+.adm-summary {
+  margin-bottom: var(--space-6);
+}
+.adm-summary svg {
+  width: 40px;
+  height: 40px;
+  color: var(--positive);
+}
+.adm-summary strong {
+  font-size: var(--text-headline);
+}
+.adm-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+.adm-metrics div,
+.adm-box {
+  background: var(--page);
+  border-radius: var(--rad-group);
+}
+.adm-metrics div {
+  padding: var(--space-4);
+}
+.adm-metrics b {
+  display: block;
+  font-size: 24px;
+  margin-top: var(--space-2);
+  letter-spacing: -0.03em;
+}
+.adm-shell section,
+.adm-heading {
+  margin-top: 28px;
+}
+.adm-heading {
+  margin-bottom: var(--space-2);
+}
+#admin .adm-heading h2 {
+  margin-bottom: 0;
+}
+.adm-box {
+  padding: 0 var(--space-4);
+}
+.adm-box > :not(:first-child) {
+  border-top: var(--rule);
+}
+.adm-box > div,
+.adm-shell summary,
+.adm-box article {
+  padding: var(--space-3) 0;
+  min-height: 52px;
+}
+.adm-box > div > span {
+  margin-left: auto;
+  text-align: right;
+  color: var(--ink2);
+}
+.adm-grow {
+  flex: 1;
+  min-width: 0;
+}
+.adm-meta {
+  text-align: right;
+  max-width: 43%;
+}
+.adm-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: var(--touch);
+  color: var(--blue);
+  border-radius: var(--rad-circle);
+  flex: none;
+}
+.adm-shell summary {
+  list-style: none;
+  cursor: pointer;
+}
+.adm-shell summary::-webkit-details-marker {
+  display: none;
+}
+.adm-shell summary svg {
+  color: var(--muted);
+}
+.adm-shell details[open] > summary svg {
+  transform: rotate(90deg);
+}
+#admin .adm-detail > small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+.adm-detail {
+  padding-bottom: var(--space-2);
+  display: grid;
+  gap: var(--space-2);
+}
+.adm-actions {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+#admin .adm-option {
+  justify-content: space-between;
+  width: 100%;
+  color: var(--ink);
+  padding: 0;
+  min-height: 52px;
+  border-radius: 0;
+}
+#admin .adm-option:disabled {
+  opacity: 1;
+  color: var(--blue);
+}
+.adm-box article .adm-actions {
+  flex: none;
+}
+#admin article button {
+  padding: 0 var(--space-2);
+}
+.adm-shell dialog {
+  border: 0;
+  border-radius: var(--rad-surface);
+  padding: var(--space-6);
+  width: min(400px, 92vw);
+  background: var(--glass);
+  backdrop-filter: blur(30px);
+  color: var(--ink);
+  box-shadow: 0 20px 70px #0002;
+}
+.adm-shell dialog::backdrop {
+  background: #0005;
+}
+.adm-shell dialog form {
+  display: grid;
+  gap: var(--space-4);
+}
+#admin dialog h1 {
+  font-size: var(--text-title-sm);
+}
+.adm-shell dialog label {
+  min-width: 0;
+}
+.adm-shell dialog input {
+  margin-top: var(--space-2);
+}
+.adm-shell dialog button {
+  background: var(--fill);
+  flex: 1;
+}
+@media (width<=900px) {
+  .adm-shell {
+    grid-template-columns: 196px 1fr;
+  }
+  .adm-shell aside {
+    padding: var(--space-2);
+  }
+  .adm-shell main {
+    padding-inline: var(--space-4);
+  }
+  .adm-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .adm-shell footer {
+    gap: 0;
+  }
+  #admin footer button {
+    padding: var(--space-2);
+  }
+}
+@media (width<=700px) {
+  .adm-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .adm-shell aside {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    border-right: 0;
+    border-bottom: var(--rule);
+    padding-top: max(var(--safe-t), var(--space-1));
+  }
+  .adm-shell footer {
+    grid-row: 1;
+    grid-column: 2;
+    padding: 0;
+  }
+  .adm-shell .adm-brand {
+    margin: 0 var(--space-2);
+    font-size: var(--text-title);
+  }
+  .adm-shell .adm-brand img {
+    width: 26px;
+  }
+  .adm-shell nav {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #admin nav button {
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1) 0;
+    font-size: var(--text-caption);
+    justify-content: center;
+  }
+  .adm-shell header {
+    padding: var(--space-3) 0;
+  }
+  #admin h1 {
+    font-size: var(--text-title-lg);
+  }
+  .adm-box {
+    padding-inline: var(--space-3);
+  }
+  .adm-box > div,
+  .adm-shell summary,
+  .adm-flex {
+    gap: var(--space-2);
+  }
+  .adm-box article > .adm-flex {
+    flex-wrap: wrap;
+  }
+  .adm-avatar {
+    display: none;
+  }
+  .adm-meta {
+    font-size: var(--text-footnote);
+  }
+  .adm-box > div > span {
+    max-width: 56%;
+  }
+  #admin .adm-actions button {
+    padding-inline: var(--space-2);
+  }
+  .adm-shell main {
+    padding-bottom: calc(32px + var(--safe-b));
+  }
+}

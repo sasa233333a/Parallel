@@ -312,7 +312,7 @@ namespace DualLog
         private int Px(int unit) { return (int)Math.Round(unit * scale); }
         private void LayoutButtons()
         {
-            int size = Px(ActionSize), x = Track.Right - size, y = Px(89) - size / 2;
+            int size = Px(ActionSize), x = Track.Right - size, y = time.Top + (time.Height - size) / 2;
             primary.SetBounds(x, y, size, size);
             finish.SetBounds(x - size - Px(ActionGap), y, size, size);
         }
@@ -359,8 +359,10 @@ namespace DualLog
             Render();
             total.SetBounds(Px(19), MarginPx, Px(215), Px(30));
             calendar.SetBounds(Track.Right - Px(84), MarginPx, Px(84), Px(30));
-            title.SetBounds(Px(19), Px(47), Px(314), Px(23));
-            time.SetBounds(Px(15), Px(63), Px(226), Px(48));
+            // Share rounded edges so the opaque stopwatch never paints over the title at fractional DPI.
+            int clockTop = Px(72);
+            title.SetBounds(Px(19), total.Bottom, Px(314), clockTop - total.Bottom);
+            time.SetBounds(Px(15), clockTop, Px(226), Px(48));
             LayoutButtons();
             for (int i = 0; i < tabs.Length; i++)
                 tabs[i].Bounds = SegmentBounds(i);
